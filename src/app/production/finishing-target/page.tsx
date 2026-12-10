@@ -1,52 +1,40 @@
 'use client';
 
 import React, { useState } from 'react';
-import { api } from '@/lib/api-client';
+import { api, ApiClientError } from '@/lib/api-client';
 import {
   Save,
-  Trash2,
-  RotateCcw,
-  FileSpreadsheet,
   Plus,
-  Package,
-  Layers,
-  Shirt,
-  Scissors,
   CheckCircle2,
-  Clock,
-  Sparkles,
   Tv,
 } from 'lucide-react';
 import Link from 'next/link';
+import { motion, AnimatePresence } from 'framer-motion';
+import { MotionButton, MotionCard, MotionTableRow, AnimatedModal } from '@/components/MotionPrimitives';
 
 export default function DailyFinishingTargetPage() {
-  const [factory, setFactory] = useState('Regards Fashion Ltd.');
+  const [factory] = useState('Regards Fashion Ltd.');
   const [floor, setFloor] = useState('Floor-01');
   const [lineNo, setLineNo] = useState('Line-01');
-  const [dateTime, setDateTime] = useState('2026-11-27T08:00');
+  const [dateTime] = useState('2026-11-27T08:00');
   const [targetHour, setTargetHour] = useState(8);
   const [targetEffi, setTargetEffi] = useState(85);
 
-  // Manpower Roles
   const [qualityCount, setQualityCount] = useState(2);
   const [ironCount, setIronCount] = useState(4);
   const [suckerCount, setSuckerCount] = useState(2);
   const [polyCount, setPolyCount] = useState(4);
   const [packingCount, setPackingCount] = useState(4);
-  const [remarks, setRemarks] = useState('');
+  const [remarks] = useState('');
 
-  // Live Balance Pipeline Metrics (Factory Finishing WIP Engine)
-  const [orderQty, setOrderQty] = useState(25000);
-  const [sewingQty, setSewingQty] = useState(18500);
-  const [washRcvd, setWashRcvd] = useState(18200);
-  const [finInput, setFinInput] = useState(17900);
-  const [finQty, setFinQty] = useState(17200);
+  const [orderQty] = useState(25000);
+  const [sewingQty] = useState(18500);
+  const [washRcvd] = useState(18200);
+  const [finInput] = useState(17900);
+  const [finQty] = useState(17200);
 
-  // Calculated Real-time WIP
   const finishingWip = finInput - finQty;
-  const washWip = sewingQty - washRcvd;
 
-  // Allocated PO List
   const [allocations, setAllocations] = useState([
     {
       id: '1',
@@ -78,16 +66,15 @@ export default function DailyFinishingTargetPage() {
     },
   ]);
 
-  // Hourly Manpower Slots
   const hours = Array.from({ length: targetHour }, (_, i) => i + 1);
 
-  // New PO Allocation Modal State
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [newBuyer, setNewBuyer] = useState('GLOBAL RETAIL PARTNERS');
   const [newStyle, setNewStyle] = useState('GR-TEE-2026');
   const [newPo, setNewPo] = useState('PO-2026-00510');
   const [newDayTarget, setNewDayTarget] = useState(1200);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
   const handleAddAllocation = (e: React.FormEvent) => {
     e.preventDefault();
@@ -111,10 +98,10 @@ export default function DailyFinishingTargetPage() {
   };
 
   const handleSaveAll = async () => {
-    setSaveSuccess(true);
-    setTimeout(() => setSaveSuccess(false), 2500);
-    await api
-      .post('/production/finishing-targets', {
+    setSaveError('');
+    setSaveSuccess(false);
+    try {
+      await api.post('/production/finishing-targets', {
         factoryName: factory,
         floorName: floor,
         lineNo,
@@ -127,17 +114,20 @@ export default function DailyFinishingTargetPage() {
         polyManCount: Number(polyCount),
         packingManCount: Number(packingCount),
         remarks,
-      })
-      .catch(() => {});
+      });
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 2500);
+    } catch (err) {
+      setSaveError(err instanceof ApiClientError ? err.message : 'Failed to save finishing target.');
+    }
   };
 
   return (
     <div className="space-y-6">
-      {/* Header with Direct TV Board Link */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
         <div>
           <div className="flex items-center space-x-2">
-            <h1 className="text-xl font-bold text-slate-900 dark:text-white">Daily Finishing Target & Manpower Set</h1>
+            <h1 className="text-xl font-bold text-slate-900 dark:text-white">Daily Finishing Target &amp; Manpower Set</h1>
             <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-[11px] font-bold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
               Live Production
             </span>
@@ -148,10 +138,22 @@ export default function DailyFinishingTargetPage() {
         </div>
 
         <div className="flex items-center space-x-2.5">
-          {saveSuccess && (
-            <span className="flex items-center space-x-1 text-xs font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded dark:bg-emerald-950/50">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              <span>Target Saved</span>
+          <AnimatePresence>
+            {saveSuccess && (
+              <motion.span
+                initial={{ opacity: 0, y: -4, scale: 0.95 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -4, scale: 0.95 }}
+                className="flex items-center space-x-1 text-xs font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded dark:bg-emerald-950/50"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                <span>Target Saved</span>
+              </motion.span>
+            )}
+          </AnimatePresence>
+          {saveError && (
+            <span className="text-xs font-semibold text-red-600 bg-red-50 px-2.5 py-1 rounded dark:bg-red-950/50">
+              {saveError}
             </span>
           )}
           <Link
@@ -161,22 +163,20 @@ export default function DailyFinishingTargetPage() {
             <Tv className="h-4 w-4 text-purple-600" />
             <span>Open Realtime TV Board</span>
           </Link>
-          <button
+          <MotionButton
             onClick={handleSaveAll}
-            className="flex items-center space-x-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 active:scale-95 transition"
+            className="flex items-center space-x-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 transition"
           >
             <Save className="h-4 w-4" />
             <span>Save Setup</span>
-          </button>
+          </MotionButton>
         </div>
       </div>
 
-      {/* Top Form Grid: Filters & Manpower Setup */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column: Filter & Line Select */}
         <div className="lg:col-span-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 space-y-3.5">
           <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            Factory Line & Target Parameters
+            Factory Line &amp; Target Parameters
           </h2>
 
           <div className="space-y-3 text-xs">
@@ -242,7 +242,6 @@ export default function DailyFinishingTargetPage() {
               </div>
             </div>
 
-            {/* Manpower Breakdown */}
             <div className="border-t border-slate-100 dark:border-slate-800 pt-3">
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-2">
                 Floor Manpower Allocation ({qualityCount + ironCount + suckerCount + polyCount + packingCount} Total)
@@ -298,9 +297,7 @@ export default function DailyFinishingTargetPage() {
           </div>
         </div>
 
-        {/* Right Column: Live Balance Pipeline Card & Hourly Breakdown */}
         <div className="lg:col-span-8 space-y-4">
-          {/* Live Pipeline Balance Card */}
           <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 rounded-xl border border-blue-200 bg-blue-50/50 p-4 dark:border-blue-900/60 dark:bg-blue-950/20">
             <div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Booked Qty</span>
@@ -342,7 +339,6 @@ export default function DailyFinishingTargetPage() {
             </div>
           </div>
 
-          {/* Hourly Manpower Spread Grid */}
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
               Hourly Manpower Slot Grid (Target Working Hours: {targetHour}h)
@@ -381,20 +377,19 @@ export default function DailyFinishingTargetPage() {
         </div>
       </div>
 
-      {/* PO Allocation Section */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 space-y-4">
+      <MotionCard className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 space-y-4">
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
           <div>
             <h3 className="font-bold text-sm text-slate-900 dark:text-white">Active Purchase Order Allocations</h3>
             <p className="text-xs text-slate-400">PO production share, required hours, target per hour, and SMV</p>
           </div>
-          <button
+          <MotionButton
             onClick={() => setIsAddModalOpen(true)}
             className="flex items-center space-x-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700"
           >
             <Plus className="h-4 w-4" />
             <span>Add PO Allocation</span>
-          </button>
+          </MotionButton>
         </div>
 
         <div className="overflow-x-auto">
@@ -416,7 +411,7 @@ export default function DailyFinishingTargetPage() {
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {allocations.map((a, idx) => (
-                <tr key={a.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
+                <MotionTableRow key={a.id} index={idx} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
                   <td className="py-2.5 px-3 font-mono text-slate-400">{idx + 1}</td>
                   <td className="py-2.5 px-3 font-bold text-slate-800 dark:text-slate-200">{a.buyer}</td>
                   <td className="py-2.5 px-3 font-semibold text-blue-600 dark:text-blue-400">{a.styleNo}</td>
@@ -430,7 +425,7 @@ export default function DailyFinishingTargetPage() {
                   <td className="py-2.5 px-3 text-center font-mono">{a.reqHour}h</td>
                   <td className="py-2.5 px-3 text-center font-bold text-emerald-600">{a.effi}%</td>
                   <td className="py-2.5 px-3 text-slate-500">{a.remarks}</td>
-                </tr>
+                </MotionTableRow>
               ))}
             </tbody>
             <tfoot>
@@ -446,72 +441,69 @@ export default function DailyFinishingTargetPage() {
             </tfoot>
           </table>
         </div>
-      </div>
+      </MotionCard>
 
-      {/* Modal: Add PO Allocation */}
-      {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
-            <h3 className="font-bold text-sm text-slate-900 dark:text-white border-b pb-2">
-              Add Finishing Allocation
-            </h3>
-            <form onSubmit={handleAddAllocation} className="mt-4 space-y-3 text-xs">
-              <div>
-                <label className="block font-medium">Buyer</label>
-                <input
-                  type="text"
-                  required
-                  value={newBuyer}
-                  onChange={(e) => setNewBuyer(e.target.value)}
-                  className="mt-1 w-full rounded border px-3 py-1.5 dark:bg-slate-800"
-                />
-              </div>
-              <div>
-                <label className="block font-medium">Style No</label>
-                <input
-                  type="text"
-                  required
-                  value={newStyle}
-                  onChange={(e) => setNewStyle(e.target.value)}
-                  className="mt-1 w-full rounded border px-3 py-1.5 dark:bg-slate-800"
-                />
-              </div>
-              <div>
-                <label className="block font-medium">PO Number</label>
-                <input
-                  type="text"
-                  required
-                  value={newPo}
-                  onChange={(e) => setNewPo(e.target.value)}
-                  className="mt-1 w-full rounded border px-3 py-1.5 dark:bg-slate-800"
-                />
-              </div>
-              <div>
-                <label className="block font-medium">Day Target (Pcs)</label>
-                <input
-                  type="number"
-                  required
-                  value={newDayTarget}
-                  onChange={(e) => setNewDayTarget(Number(e.target.value))}
-                  className="mt-1 w-full rounded border px-3 py-1.5 dark:bg-slate-800"
-                />
-              </div>
-              <div className="flex justify-end space-x-2 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setIsAddModalOpen(false)}
-                  className="rounded border px-3 py-1.5"
-                >
-                  Cancel
-                </button>
-                <button type="submit" className="rounded bg-blue-600 px-3 py-1.5 font-bold text-white">
-                  Add Allocation
-                </button>
-              </div>
-            </form>
-          </div>
+      <AnimatedModal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} maxWidthClass="max-w-md">
+        <div className="w-full rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+          <h3 className="font-bold text-sm text-slate-900 dark:text-white border-b pb-2">
+            Add Finishing Allocation
+          </h3>
+          <form onSubmit={handleAddAllocation} className="mt-4 space-y-3 text-xs">
+            <div>
+              <label className="block font-medium">Buyer</label>
+              <input
+                type="text"
+                required
+                value={newBuyer}
+                onChange={(e) => setNewBuyer(e.target.value)}
+                className="mt-1 w-full rounded border px-3 py-1.5 dark:bg-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block font-medium">Style No</label>
+              <input
+                type="text"
+                required
+                value={newStyle}
+                onChange={(e) => setNewStyle(e.target.value)}
+                className="mt-1 w-full rounded border px-3 py-1.5 dark:bg-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block font-medium">PO Number</label>
+              <input
+                type="text"
+                required
+                value={newPo}
+                onChange={(e) => setNewPo(e.target.value)}
+                className="mt-1 w-full rounded border px-3 py-1.5 dark:bg-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block font-medium">Day Target (Pcs)</label>
+              <input
+                type="number"
+                required
+                value={newDayTarget}
+                onChange={(e) => setNewDayTarget(Number(e.target.value))}
+                className="mt-1 w-full rounded border px-3 py-1.5 dark:bg-slate-800"
+              />
+            </div>
+            <div className="flex justify-end space-x-2 pt-3">
+              <MotionButton
+                type="button"
+                onClick={() => setIsAddModalOpen(false)}
+                className="rounded border px-3 py-1.5"
+              >
+                Cancel
+              </MotionButton>
+              <MotionButton type="submit" className="rounded bg-blue-600 px-3 py-1.5 font-bold text-white">
+                Add Allocation
+              </MotionButton>
+            </div>
+          </form>
         </div>
-      )}
+      </AnimatedModal>
     </div>
   );
 }

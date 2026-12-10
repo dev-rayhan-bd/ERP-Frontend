@@ -63,12 +63,12 @@ export default function CostingPage() {
 
                 const totalCost = fabricCost + trimsCost + printEmbCost + washCost + cmCost + commercialTest;
                 const profit = fobDzn - commission - totalCost;
-                const profitPct = (profit / fobDzn) * 100;
+                const profitPct = fobDzn > 0 ? (profit / fobDzn) * 100 : 0;
 
                 return (
                   <tr key={s.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
                     <td className="py-2.5 px-3 font-mono font-bold text-blue-600">{s.styleNo}</td>
-                    <td className="py-2.5 px-3 font-semibold">{s.buyer.name}</td>
+                    <td className="py-2.5 px-3 font-semibold">{s.buyer?.name || '-'}</td>
                     <td className="py-2.5 px-3 text-right font-bold">${fobDzn.toFixed(2)}</td>
                     <td className="py-2.5 px-3 text-right">${fabricCost.toFixed(2)}</td>
                     <td className="py-2.5 px-3 text-right">${trimsCost.toFixed(2)}</td>

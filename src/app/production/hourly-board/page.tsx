@@ -1,7 +1,12 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Tv, Play, AlertCircle, RefreshCw, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Tv, Printer, FileSpreadsheet, Play, AlertCircle, RefreshCw, CheckCircle2, AlertTriangle } from 'lucide-react';
+import {
+  downloadGarmentsExcel,
+  printGarmentsReport,
+  type GarmentsReportConfig,
+} from '@/lib/erp-export';
 
 interface LineSlot {
   hour: string;
@@ -83,8 +88,8 @@ export default function HourlyBoardPage() {
           </div>
         </div>
 
-        {/* Legend */}
-        <div className="flex items-center space-x-4 text-xs font-semibold">
+        {/* Legend + Print / Excel */}
+        <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
           <div className="flex items-center space-x-1.5">
             <span className="h-3 w-3 rounded-full bg-emerald-500"></span>
             <span>Achieved (&ge;100%)</span>
@@ -97,6 +102,80 @@ export default function HourlyBoardPage() {
             <span className="h-3 w-3 rounded-full bg-red-500"></span>
             <span>Bottleneck (&lt;85%)</span>
           </div>
+          {(() => {
+            const buildSewingBoardConfig = (): GarmentsReportConfig => {
+              const totalTgt = lines.reduce((s, l) => s + l.hourlyTarget * l.slots.length, 0);
+              const totalAct = lines.reduce(
+                (s, l) => s + l.slots.reduce((ss, sl) => ss + sl.actual, 0),
+                0
+              );
+              return {
+                headerTag: 'SEWING FLOOR',
+                periodLabel: `Active Lines: ${lines.length}`,
+                subPeriodLabel: '8-Hour Realtime Track',
+                bannerTitle: 'HOURLY REALTIME SEWING PRODUCTION SUMMARY',
+                alerts: [
+                  { label: 'Target vs Actual Variance', value: totalAct - totalTgt, tone: totalAct >= totalTgt ? 'green' : 'yellow' },
+                ],
+                kpis: [
+                  { label: 'TOTAL SEWING ACTUAL:', value: totalAct.toLocaleString(), tone: 'cyan' },
+                  { label: 'Target Cumulative', value: totalTgt.toLocaleString(), tone: 'green' },
+                  { label: 'Running Lines', value: lines.length, tone: 'magenta' },
+                ],
+                columns: [
+                  { header: 'LINE', align: 'center' },
+                  { header: 'BUYER', align: 'left' },
+                  { header: 'STYLE', align: 'center' },
+                  { header: 'SMV', align: 'center' },
+                  { header: 'OP/HLP', align: 'center' },
+                  ...lines[0].slots.map((s) => ({ header: s.hour.split(' ')[0], align: 'right' as const })),
+                  { header: 'TOTAL ACTUAL', align: 'right' },
+                  { header: 'EFF %', align: 'center' },
+                ],
+                rows: lines.map((l) => {
+                  const tot = l.slots.reduce((a, b) => a + b.actual, 0);
+                  const eff = ((tot * l.smv) / ((l.operators + l.helpers) * l.slots.length * 60)) * 100;
+                  return {
+                    rowTone: eff < 70 ? 'yellow' : 'normal',
+                    cellTones: {
+                      [5 + l.slots.length]: 'cyan',
+                      [6 + l.slots.length]: eff >= 75 ? 'green' : 'yellow',
+                    },
+                    cells: [
+                      l.lineNo,
+                      l.buyer,
+                      l.styleNo,
+                      l.smv,
+                      `${l.operators}+${l.helpers}`,
+                      ...l.slots.map((s) => s.actual),
+                      tot,
+                      `${eff.toFixed(1)}%`,
+                    ],
+                  };
+                }),
+              };
+            };
+            return (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => downloadGarmentsExcel(buildSewingBoardConfig(), 'Hourly-Sewing-Board')}
+                  className="inline-flex items-center gap-1 rounded-md bg-[#00a854] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#008f47]"
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5" />
+                  <span>Excel</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => printGarmentsReport(buildSewingBoardConfig())}
+                  className="inline-flex items-center gap-1 rounded-md bg-[#0b63f6] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#0952cc]"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  <span>Print</span>
+                </button>
+              </div>
+            );
+          })()}
         </div>
       </div>
 

@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, XCircle, Clock, AlertCircle, ShieldCheck } from 'lucide-react';
-import { api } from '@/lib/api-client';
+import { CheckCircle2, Loader2 } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { api, ApiClientError } from '@/lib/api-client';
+import { MotionButton, MotionCard, MotionTableRow } from '@/components/MotionPrimitives';
 
 export default function LeaveApprovalPage() {
   const [pendingApprovals, setPendingApprovals] = useState([
@@ -34,7 +36,9 @@ export default function LeaveApprovalPage() {
     },
   ]);
 
+  const [isLoading, setIsLoading] = useState(true);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     api
@@ -59,21 +63,36 @@ export default function LeaveApprovalPage() {
           setPendingApprovals(pending);
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setIsLoading(false));
   }, []);
 
   const handleApprove = async (id: string, empName: string) => {
+    setErrorMsg(null);
+    const previous = pendingApprovals;
     setPendingApprovals((prev) => prev.filter((p) => p.id !== id));
-    setActionSuccess(`Leave approved successfully for ${empName}`);
-    setTimeout(() => setActionSuccess(null), 3000);
-    await api.patch(`/payroll/leaves/${id}/action`, { status: 'Approved', finalApproved: true }).catch(() => {});
+    try {
+      await api.patch(`/payroll/leaves/${id}/action`, { status: 'Approved', finalApproved: true });
+      setActionSuccess(`Leave approved successfully for ${empName}`);
+      setTimeout(() => setActionSuccess(null), 3000);
+    } catch (err) {
+      setPendingApprovals(previous);
+      setErrorMsg(err instanceof ApiClientError ? err.message : 'Failed to approve leave request.');
+    }
   };
 
   const handleReject = async (id: string, empName: string) => {
+    setErrorMsg(null);
+    const previous = pendingApprovals;
     setPendingApprovals((prev) => prev.filter((p) => p.id !== id));
-    setActionSuccess(`Leave request rejected for ${empName}`);
-    setTimeout(() => setActionSuccess(null), 3000);
-    await api.patch(`/payroll/leaves/${id}/action`, { status: 'Rejected', finalApproved: false }).catch(() => {});
+    try {
+      await api.patch(`/payroll/leaves/${id}/action`, { status: 'Rejected', finalApproved: false });
+      setActionSuccess(`Leave request rejected for ${empName}`);
+      setTimeout(() => setActionSuccess(null), 3000);
+    } catch (err) {
+      setPendingApprovals(previous);
+      setErrorMsg(err instanceof ApiClientError ? err.message : 'Failed to reject leave request.');
+    }
   };
 
   return (
@@ -85,29 +104,47 @@ export default function LeaveApprovalPage() {
             <span className="rounded-full bg-purple-100 px-2.5 py-0.5 text-[11px] font-bold text-purple-700 dark:bg-purple-950/60 dark:text-purple-300">
               Multi-Level Workflow
             </span>
+            {isLoading && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                <Loader2 className="h-3 w-3 animate-spin text-purple-600" />
+                <span>Syncing...</span>
+              </span>
+            )}
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
             Evaluate pending employee leave applications according to the factory reverse-numerical hierarchy (Level N down to Level 1).
           </p>
         </div>
 
-        {actionSuccess && (
-          <span className="flex items-center space-x-1.5 text-xs font-bold text-emerald-600 bg-emerald-50 px-3 py-1.5 rounded-lg dark:bg-emerald-950/50">
-            <CheckCircle2 className="h-4 w-4" />
-            <span>{actionSuccess}</span>
-          </span>
-        )}
+        <AnimatePresence>
+          {actionSuccess && (
+            <motion.span
+              initial={{ opacity: 0, y: -6, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.96 }}
+              className="flex items-center space-x-1.5 text-xs font-bold text-emerald-600 bg-emerald-50 px-3 py-1.5 rounded-lg dark:bg-emerald-950/50"
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              <span>{actionSuccess}</span>
+            </motion.span>
+          )}
+        </AnimatePresence>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-x-auto">
+      <MotionCard className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-x-auto">
+        {errorMsg && (
+          <div className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+            {errorMsg}
+          </div>
+        )}
         <table className="w-full text-left text-xs">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 font-semibold text-slate-700 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
               <th className="py-2.5 px-3">SL</th>
               <th className="py-2.5 px-3">Employee</th>
-              <th className="py-2.5 px-3">Department & Line</th>
+              <th className="py-2.5 px-3">Department &amp; Line</th>
               <th className="py-2.5 px-3">Leave Category</th>
-              <th className="py-2.5 px-3">Dates & Duration</th>
+              <th className="py-2.5 px-3">Dates &amp; Duration</th>
               <th className="py-2.5 px-3">Current Balance</th>
               <th className="py-2.5 px-3">Reason</th>
               <th className="py-2.5 px-3">Workflow Level</th>
@@ -116,7 +153,7 @@ export default function LeaveApprovalPage() {
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {pendingApprovals.map((p, idx) => (
-              <tr key={p.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
+              <MotionTableRow key={p.id} index={idx} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
                 <td className="py-2.5 px-3 font-mono text-slate-400">{idx + 1}</td>
                 <td className="py-2.5 px-3">
                   <div className="font-bold text-slate-900 dark:text-white">{p.empName}</div>
@@ -137,21 +174,21 @@ export default function LeaveApprovalPage() {
                 </td>
                 <td className="py-2.5 px-3 text-center">
                   <div className="flex items-center justify-center space-x-1.5">
-                    <button
+                    <MotionButton
                       onClick={() => handleApprove(p.id, p.empName)}
                       className="rounded bg-emerald-600 px-3 py-1 text-xs font-bold text-white shadow hover:bg-emerald-700 transition"
                     >
                       Approve
-                    </button>
-                    <button
+                    </MotionButton>
+                    <MotionButton
                       onClick={() => handleReject(p.id, p.empName)}
                       className="rounded border border-red-300 px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50 dark:border-red-800 dark:hover:bg-red-950/40"
                     >
                       Reject
-                    </button>
+                    </MotionButton>
                   </div>
                 </td>
-              </tr>
+              </MotionTableRow>
             ))}
           </tbody>
         </table>
@@ -162,7 +199,7 @@ export default function LeaveApprovalPage() {
             <span>All pending leave requests have been reviewed.</span>
           </div>
         )}
-      </div>
+      </MotionCard>
     </div>
   );
 }

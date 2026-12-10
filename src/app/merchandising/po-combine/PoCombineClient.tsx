@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Merge, Plus, Layers, X, Check } from 'lucide-react';
+import { MotionButton, MotionCard, MotionTableRow, AnimatedModal } from '@/components/MotionPrimitives';
 
 interface POItem {
   id: string;
@@ -79,17 +80,17 @@ export default function PoCombineClient({ initialPos }: { initialPos: any[] }) {
             Consolidate multiple POs sharing identical fabric/color specifications for batch cutting & procurement.
           </p>
         </div>
-        <button
+        <MotionButton
           onClick={() => setIsModalOpen(true)}
           className="inline-flex items-center space-x-2 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 transition-colors"
         >
           <Plus className="h-4 w-4" />
           <span>Create Combined Job PO</span>
-        </button>
+        </MotionButton>
       </div>
 
       {/* Main Batches Card */}
-      <div className="rounded-xl border border-slate-200 bg-white shadow-sm p-6 space-y-4">
+      <MotionCard className="rounded-xl border border-slate-200 bg-white shadow-sm p-6 space-y-4">
         <div className="flex items-center space-x-3 text-slate-800">
           <Merge className="h-5 w-5 text-indigo-600" />
           <h2 className="text-sm font-bold">Consolidated Job PO Batches</h2>
@@ -108,7 +109,7 @@ export default function PoCombineClient({ initialPos }: { initialPos: any[] }) {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {batches.map((b, idx) => (
-                <tr key={idx} className="hover:bg-slate-50/50">
+                <MotionTableRow key={idx} index={idx} className="hover:bg-slate-50/50">
                   <td className="py-2.5 px-3 font-mono font-bold text-indigo-600">{b.jobNo}</td>
                   <td className="py-2.5 px-3 font-semibold text-slate-800">{b.buyer}</td>
                   <td className="py-2.5 px-3 font-mono text-slate-700">{b.styleNo}</td>
@@ -121,29 +122,28 @@ export default function PoCombineClient({ initialPos }: { initialPos: any[] }) {
                       {b.status}
                     </span>
                   </td>
-                </tr>
+                </MotionTableRow>
               ))}
             </tbody>
           </table>
         </div>
-      </div>
+      </MotionCard>
 
       {/* Modal Dialog Form */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg rounded-xl bg-white shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <AnimatedModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} maxWidthClass="max-w-lg">
+          <div className="w-full rounded-xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 bg-slate-50">
               <div className="flex items-center space-x-2">
                 <Merge className="h-5 w-5 text-blue-600" />
                 <h3 className="text-sm font-bold text-slate-900">Create Combined Job PO Batch</h3>
               </div>
-              <button
+              <MotionButton
                 onClick={() => setIsModalOpen(false)}
                 className="rounded p-1 text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors"
               >
                 <X className="h-5 w-5" />
-              </button>
+              </MotionButton>
             </div>
 
             {/* Modal Form */}
@@ -234,24 +234,23 @@ export default function PoCombineClient({ initialPos }: { initialPos: any[] }) {
 
               {/* Modal Actions */}
               <div className="flex items-center justify-end space-x-3 pt-3 border-t border-slate-200">
-                <button
+                <MotionButton
                   type="button"
                   onClick={() => setIsModalOpen(false)}
                   className="rounded px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors"
                 >
                   Cancel
-                </button>
-                <button
+                </MotionButton>
+                <MotionButton
                   type="submit"
                   className="rounded bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow hover:bg-blue-700 transition-colors"
                 >
                   Confirm & Combine
-                </button>
+                </MotionButton>
               </div>
             </form>
           </div>
-        </div>
-      )}
+      </AnimatedModal>
     </div>
   );
 }

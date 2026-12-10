@@ -1,6 +1,6 @@
 // Role-Based Access Control (RBAC) System Configuration
 
-export type AppRole = 'SUPERADMIN' | 'MERCHANDISER' | 'PLANNER' | 'PRODUCTION' | 'HR_ADMIN';
+export type AppRole = 'SUPERADMIN' | 'MERCHANDISER' | 'PLANNER' | 'PRODUCTION' | 'HR_ADMIN' | 'ACCOUNTANT';
 
 export interface RoleDefinition {
   id: string;
@@ -24,7 +24,7 @@ export const INITIAL_ROLES: RoleDefinition[] = [
     id: 'role-merchandiser',
     name: 'Production Merchandiser',
     code: 'MERCHANDISER',
-    description: 'Style BOM, Buyer setup, PO entry & combine, and pre-costing analysis.',
+    description: 'Style BOM, Buyer setup, PO entry & combine, pre-costing, store & commercial exports.',
     color: 'bg-blue-500/10 text-blue-600 border-blue-200 dark:border-blue-900',
     allowedPaths: [
       '/dashboard',
@@ -39,6 +39,11 @@ export const INITIAL_ROLES: RoleDefinition[] = [
       '/merchandising/po-combine',
       '/merchandising/work-orders',
       '/merchandising/costing',
+      '/inventory/fabric-store',
+      '/inventory/trims-store',
+      '/subcontract/embellishment',
+      '/commercial/btb-lc',
+      '/commercial/shipments',
       '/production/factory-status',
     ],
   },
@@ -46,12 +51,16 @@ export const INITIAL_ROLES: RoleDefinition[] = [
     id: 'role-planner',
     name: 'Planning & TNA Manager',
     code: 'PLANNER',
-    description: 'Time & Action schedules, critical path tracking, and missing actual dates.',
+    description: 'Time & Action schedules, critical path tracking, store readiness & shipments.',
     color: 'bg-emerald-500/10 text-emerald-600 border-emerald-200 dark:border-emerald-900',
     allowedPaths: [
       '/dashboard',
       '/planning/tna',
       '/planning/missing-dates',
+      '/inventory/fabric-store',
+      '/inventory/trims-store',
+      '/quality/inspection',
+      '/commercial/shipments',
       '/production/cutting-target',
       '/production/sewing-target',
       '/production/finishing-target',
@@ -62,10 +71,16 @@ export const INITIAL_ROLES: RoleDefinition[] = [
     id: 'role-production',
     name: 'Floor Production Admin',
     code: 'PRODUCTION',
-    description: 'Cutting allocations, daily sewing/finishing targets, and hourly TV boards.',
+    description: 'Cutting/sewing/finishing targets, hourly TV boards, QC DHU%, wash & machine maintenance.',
     color: 'bg-purple-500/10 text-purple-600 border-purple-200 dark:border-purple-900',
     allowedPaths: [
       '/dashboard',
+      '/inventory/fabric-store',
+      '/inventory/trims-store',
+      '/quality/inspection',
+      '/quality/rejections',
+      '/subcontract/embellishment',
+      '/compliance/machines',
       '/production/cutting-target',
       '/production/sewing-target',
       '/production/hourly-board',
@@ -80,10 +95,12 @@ export const INITIAL_ROLES: RoleDefinition[] = [
     id: 'role-hr-admin',
     name: 'HR & Payroll Controller',
     code: 'HR_ADMIN',
-    description: 'Manpower budgeting, biometrics, attendance details, and leave approvals.',
+    description: 'Manpower budgeting, biometrics, attendance, salary sheet, leave & buyer compliance audits.',
     color: 'bg-amber-500/10 text-amber-600 border-amber-200 dark:border-amber-900',
     allowedPaths: [
       '/dashboard',
+      '/hr/overview',
+      '/payroll/salary-sheet',
       '/payroll/manpower-budget',
       '/payroll/manpower-requisition',
       '/payroll/attendance-details',
@@ -94,7 +111,28 @@ export const INITIAL_ROLES: RoleDefinition[] = [
       '/payroll/leave-approval',
       '/payroll/master-config',
       '/payroll/reports',
+      '/compliance/audits',
       '/settings/approval-groups',
+    ],
+  },
+  {
+    id: 'role-accountant',
+    name: 'Finance & Accounts Manager',
+    code: 'ACCOUNTANT',
+    description: 'General ledger, vouchers, export L/C realization, BTB L/Cs, and payroll disbursement.',
+    color: 'bg-emerald-500/10 text-emerald-600 border-emerald-200 dark:border-emerald-900',
+    allowedPaths: [
+      '/dashboard',
+      '/accounting/overview',
+      '/accounting/vouchers',
+      '/accounting/chart-of-accounts',
+      '/accounting/receivables-payables',
+      '/commercial/btb-lc',
+      '/commercial/shipments',
+      '/payroll/salary-sheet',
+      '/merchandising/purchase-orders',
+      '/merchandising/work-orders',
+      '/merchandising/costing',
     ],
   },
 ];
@@ -143,11 +181,18 @@ export const PRESET_USERS: Record<string, UserSession> = {
     roleName: 'HR & Payroll Controller',
     factory: 'Regards Fashion Ltd.',
   },
+  ACCOUNTS: {
+    username: 'ACCOUNTS',
+    name: 'FARHANA RAHMAN',
+    role: 'ACCOUNTANT',
+    roleName: 'Finance & Accounts Manager',
+    factory: 'Regards Fashion Ltd.',
+  },
 };
 
 export function isPathAllowedForRole(path: string, roleCode: AppRole, customRoles?: RoleDefinition[]): boolean {
   if (roleCode === 'SUPERADMIN') return true;
-  if (path === '/dashboard' || path === '/login') return true;
+  if (path === '/dashboard' || path === '/login' || path === '/settings/automations') return true;
 
   const roles = customRoles || INITIAL_ROLES;
   const role = roles.find((r) => r.code === roleCode);

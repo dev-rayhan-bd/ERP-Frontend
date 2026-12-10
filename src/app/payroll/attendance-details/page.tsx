@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Clock, Search, Filter, Calendar, CheckCircle2, AlertTriangle, ArrowUpDown, Plus } from 'lucide-react';
-import { api } from '@/lib/api-client';
+import { Search, Plus } from 'lucide-react';
+import { api, ApiClientError } from '@/lib/api-client';
 
 export default function AttendanceDetailsPage() {
   const [selectedDate, setSelectedDate] = useState('2026-11-27');
@@ -82,6 +82,7 @@ export default function AttendanceDetailsPage() {
   const [punchOut, setPunchOut] = useState('06:00 PM');
   const [punchStatus, setPunchStatus] = useState('P');
   const [punchOt, setPunchOt] = useState(1.0);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const mapRecord = (r: any) => ({
     id: r.id,
@@ -111,6 +112,7 @@ export default function AttendanceDetailsPage() {
 
   const handleLogPunch = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMsg('');
     setIsPunchOpen(false);
     try {
       const json = await api.post<any>('/payroll/attendance', {
@@ -126,7 +128,9 @@ export default function AttendanceDetailsPage() {
       if (json.data) {
         setAttendanceRecords((prev) => [mapRecord(json.data), ...prev.filter((x) => x.empCode !== punchEmpCode)]);
       }
-    } catch {}
+    } catch (err) {
+      setErrorMsg(err instanceof ApiClientError ? err.message : 'Failed to record attendance.');
+    }
   };
 
   const filtered = attendanceRecords.filter((rec) => {
@@ -224,6 +228,11 @@ export default function AttendanceDetailsPage() {
       </div>
 
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-x-auto">
+        {errorMsg && (
+          <div className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+            {errorMsg}
+          </div>
+        )}
         <table className="w-full text-left text-xs">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 font-semibold text-slate-700 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">

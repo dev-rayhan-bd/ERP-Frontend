@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Tag, Plus, CheckCircle2 } from 'lucide-react';
-import { api } from '@/lib/api-client';
+import { Plus } from 'lucide-react';
+import { api, ApiClientError } from '@/lib/api-client';
 
 export default function BuyerBrandPage() {
   const [brands, setBrands] = useState([
@@ -12,9 +12,10 @@ export default function BuyerBrandPage() {
   ]);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [buyer, setBuyer] = useState('AURORA TEXTILES');
+  const [buyer, setBuyer] = useState('');
   const [brandName, setBrandName] = useState('');
   const [remarks, setRemarks] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
 
   const [buyerList, setBuyerList] = useState<Array<{ id: string; name: string }>>([]);
 
@@ -26,6 +27,9 @@ export default function BuyerBrandPage() {
       .then(([brRes, bRes]) => {
         const buyers = bRes.data || [];
         setBuyerList(buyers);
+        if (buyers.length > 0) {
+          setBuyer((prev) => prev || buyers[0].id);
+        }
         const buyerMap = new Map(buyers.map((b) => [b.id, b.name]));
         if (brRes.data && brRes.data.length > 0) {
           setBrands(
@@ -45,39 +49,48 @@ export default function BuyerBrandPage() {
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!brandName.trim()) return;
+    const matchedBuyer = buyerList.find((b) => b.id === buyer || b.name === buyer) || buyerList[0];
+    if (!matchedBuyer) {
+      setErrorMsg('Please create a Buyer first before adding a brand.');
+      return;
+    }
+
     const tempId = Date.now().toString();
-    const payload = { buyer, brandName, remarks };
-    setBrands((prev) => [{ id: tempId, buyer, brandName, remarks, status: 'Active' }, ...prev]);
+    const payload = { brandName, remarks };
+    setErrorMsg('');
+    setBrands((prev) => [
+      { id: tempId, buyer: matchedBuyer.name, brandName, remarks, status: 'Active' },
+      ...prev,
+    ]);
     setBrandName('');
     setRemarks('');
     setIsModalOpen(false);
 
     try {
-      const matchedBuyer =
-        buyerList.find((b) => b.name === buyer) || buyerList[0];
-      if (matchedBuyer) {
-        const json = await api.post<any>('/merchandising/buyer-brands', {
-          buyerId: matchedBuyer.id,
-          name: payload.brandName,
-          remarks: payload.remarks,
-        });
-        if (json.data) {
-          setBrands((prev) =>
-            prev.map((b) =>
-              b.id === tempId
-                ? {
-                    id: json.data.id,
-                    buyer: matchedBuyer.name,
-                    brandName: json.data.name,
-                    remarks: json.data.remarks || '',
-                    status: json.data.isActive ? 'Active' : 'Inactive',
-                  }
-                : b
-            )
-          );
-        }
+      const json = await api.post<any>('/merchandising/buyer-brands', {
+        buyerId: matchedBuyer.id,
+        name: payload.brandName,
+        remarks: payload.remarks,
+      });
+      if (json.data) {
+        setBrands((prev) =>
+          prev.map((b) =>
+            b.id === tempId
+              ? {
+                  id: json.data.id,
+                  buyer: matchedBuyer.name,
+                  brandName: json.data.name,
+                  remarks: json.data.remarks || '',
+                  status: json.data.isActive ? 'Active' : 'Inactive',
+                }
+              : b
+          )
+        );
       }
-    } catch {}
+    } catch (err) {
+      setBrands((prev) => prev.filter((b) => b.id !== tempId));
+      setErrorMsg(err instanceof ApiClientError ? err.message : 'Failed to create buyer brand.');
+    }
   };
 
   return (
@@ -97,6 +110,11 @@ export default function BuyerBrandPage() {
       </div>
 
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-x-auto">
+        {errorMsg && (
+          <div className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+            {errorMsg}
+          </div>
+        )}
         <table className="w-full text-left text-xs">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 font-semibold text-slate-700 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
@@ -137,9 +155,15 @@ export default function BuyerBrandPage() {
                   onChange={(e) => setBuyer(e.target.value)}
                   className="mt-1 w-full rounded border px-3 py-1.5 dark:bg-slate-800"
                 >
-                  <option value="AURORA TEXTILES">AURORA TEXTILES</option>
-                  <option value="NORDIC APPAREL GROUP">NORDIC APPAREL GROUP</option>
-                  <option value="GLOBAL RETAIL PARTNERS">GLOBAL RETAIL PARTNERS</option>
+                  {buyerList.length > 0 ? (
+                    buyerList.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                      </option>
+                    ))
+                  ) : (
+                    <option value="">No buyers found</option>
+                  )}
                 </select>
               </div>
               <div>

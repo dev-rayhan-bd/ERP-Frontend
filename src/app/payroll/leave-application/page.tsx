@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Calendar, Plus, Clock, CheckCircle2, UserCheck, AlertCircle } from 'lucide-react';
-import { api } from '@/lib/api-client';
+import { Plus } from 'lucide-react';
+import { api, ApiClientError } from '@/lib/api-client';
 
 export default function LeaveApplicationPage() {
   const [leaves, setLeaves] = useState([
@@ -44,6 +44,7 @@ export default function LeaveApplicationPage() {
   const [totalDays, setTotalDays] = useState(2);
   const [reason, setReason] = useState('');
   const [isProxy, setIsProxy] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const mapLeave = (l: any) => ({
     id: l.id,
@@ -95,6 +96,7 @@ export default function LeaveApplicationPage() {
       status: 'Pending',
       level: 'Level 2 (In-Charge Review)',
     };
+    setErrorMsg('');
     setLeaves((prev) => [newLeave, ...prev]);
     setIsModalOpen(false);
     setReason('');
@@ -104,7 +106,10 @@ export default function LeaveApplicationPage() {
       if (json.data) {
         setLeaves((prev) => prev.map((l) => (l.id === tempId ? mapLeave(json.data) : l)));
       }
-    } catch {}
+    } catch (err) {
+      setLeaves((prev) => prev.filter((l) => l.id !== tempId));
+      setErrorMsg(err instanceof ApiClientError ? err.message : 'Failed to submit leave application.');
+    }
   };
 
   return (
@@ -157,6 +162,11 @@ export default function LeaveApplicationPage() {
       </div>
 
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-x-auto">
+        {errorMsg && (
+          <div className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+            {errorMsg}
+          </div>
+        )}
         <table className="w-full text-left text-xs">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 font-semibold text-slate-700 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">

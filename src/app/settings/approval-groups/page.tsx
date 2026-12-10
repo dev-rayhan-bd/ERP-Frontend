@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Layers, Plus, ArrowDown, UserCheck, ShieldCheck, CheckCircle2, Trash2 } from 'lucide-react';
-import { api } from '@/lib/api-client';
+import { Plus } from 'lucide-react';
+import { api, ApiClientError } from '@/lib/api-client';
 
 export default function ApprovalGroupsPage() {
   const [groups, setGroups] = useState([
@@ -33,6 +33,7 @@ export default function ApprovalGroupsPage() {
   const [groupName, setGroupName] = useState('');
   const [approvalType, setApprovalType] = useState('Leave Application');
   const [levelsCount, setLevelsCount] = useState(2);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const mapGroup = (g: any) => ({
     id: g.id,
@@ -70,6 +71,7 @@ export default function ApprovalGroupsPage() {
         { level: 1, title: 'Level 1 Final Signoff', user: 'MD. NAIMUR RAHMAN (Super Admin)' },
       ],
     };
+    setErrorMsg('');
     setGroups((prev) => [newGroup, ...prev]);
     setGroupName('');
     setIsModalOpen(false);
@@ -87,7 +89,10 @@ export default function ApprovalGroupsPage() {
       if (json.data) {
         setGroups((prev) => prev.map((g) => (g.id === tempId ? mapGroup(json.data) : g)));
       }
-    } catch {}
+    } catch (err) {
+      setGroups((prev) => prev.filter((g) => g.id !== tempId));
+      setErrorMsg(err instanceof ApiClientError ? err.message : 'Failed to create approval group.');
+    }
   };
 
   return (
@@ -113,6 +118,12 @@ export default function ApprovalGroupsPage() {
           <span>New Approval Group</span>
         </button>
       </div>
+
+      {errorMsg && (
+        <div className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+          {errorMsg}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {groups.map((g) => (

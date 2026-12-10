@@ -5,6 +5,7 @@ import {
   Tv,
   Printer,
   RotateCcw,
+  FileSpreadsheet,
   Clock,
   Shirt,
   Scissors,
@@ -14,6 +15,10 @@ import {
   Sparkles,
 } from 'lucide-react';
 import Link from 'next/link';
+import {
+  downloadGarmentsExcel,
+  printGarmentsReport,
+} from '@/lib/erp-export';
 
 export default function HourlyFinishingTvBoardPage() {
   const [factory, setFactory] = useState('Regards Fashion Ltd.');
@@ -78,6 +83,55 @@ export default function HourlyFinishingTvBoardPage() {
   const totalPackedSum = linesData.reduce((acc, l) => acc + l.actualPacked, 0);
   const overallPerf = ((totalPackedSum / totalTargetSum) * 100).toFixed(1);
 
+  const buildFinishingReport = () => ({
+    companyName: factory.toUpperCase(),
+    headerTag: 'FINISHING FLOOR',
+    periodLabel: `Date: ${selectedDate}`,
+    subPeriodLabel: `Lines Running: ${linesData.length}`,
+    bannerTitle: 'HOURLY FINISHING & CARTON PACKING SUMMARY',
+    alerts: [
+      { label: 'Floor Performance %', value: `${overallPerf}%`, tone: 'green' as const },
+      { label: 'Total Rejections', value: linesData.reduce((s, l) => s + l.rejections, 0), tone: 'yellow' as const },
+    ],
+    kpis: [
+      { label: 'CUMULATIVE TARGET (PCS):', value: totalTargetSum.toLocaleString(), tone: 'cyan' as const },
+      { label: 'Packed QC Pass (Pcs)', value: totalPackedSum.toLocaleString(), tone: 'green' as const },
+      { label: 'Total Lines', value: linesData.length, tone: 'magenta' as const },
+      { label: 'Performance', value: `${overallPerf}%`, tone: 'yellow' as const },
+    ],
+    columns: [
+      { header: 'LINE', align: 'left' as const },
+      { header: 'BUYER', align: 'left' as const },
+      { header: 'STYLE / PO', align: 'left' as const },
+      { header: 'SMV', align: 'center' as const },
+      { header: 'TGT/HR', align: 'right' as const },
+      { header: 'HR-1', align: 'right' as const },
+      { header: 'HR-2', align: 'right' as const },
+      { header: 'HR-3', align: 'right' as const },
+      { header: 'HR-4', align: 'right' as const },
+      { header: 'HR-5', align: 'right' as const },
+      { header: 'HR-6', align: 'right' as const },
+      { header: 'HR-7', align: 'right' as const },
+      { header: 'HR-8', align: 'right' as const },
+      { header: 'TOTAL PACKED', align: 'right' as const },
+      { header: 'PERF %', align: 'center' as const },
+    ],
+    rows: linesData.map((l) => ({
+      rowTone: l.performancePct < 99 ? ('yellow' as const) : ('normal' as const),
+      cellTones: { 13: 'cyan' as const, 14: l.performancePct >= 99 ? ('green' as const) : ('yellow' as const) },
+      cells: [
+        l.line,
+        l.buyer,
+        `${l.style} (${l.poNo})`,
+        l.smv,
+        l.targetHour,
+        ...l.hours,
+        `${l.actualPacked} / ${l.totalTarget}`,
+        `${l.performancePct}%`,
+      ],
+    })),
+  });
+
   return (
     <div className="space-y-6">
       {/* Top TV Controls Bar */}
@@ -109,7 +163,14 @@ export default function HourlyFinishingTvBoardPage() {
             Switch to Sewing TV
           </Link>
           <button
-            onClick={() => window.print()}
+            onClick={() => downloadGarmentsExcel(buildFinishingReport(), 'Hourly-Finishing-Board')}
+            className="flex items-center space-x-1.5 rounded-lg bg-[#00a854] px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-[#008f47]"
+          >
+            <FileSpreadsheet className="h-4 w-4" />
+            <span>Excel</span>
+          </button>
+          <button
+            onClick={() => printGarmentsReport(buildFinishingReport())}
             className="flex items-center space-x-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700"
           >
             <Printer className="h-4 w-4" />

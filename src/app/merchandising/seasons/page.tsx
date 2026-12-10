@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Calendar, Plus } from 'lucide-react';
-import { api } from '@/lib/api-client';
+import { Plus } from 'lucide-react';
+import { api, ApiClientError } from '@/lib/api-client';
 
 export default function SeasonMasterPage() {
   const [seasons, setSeasons] = useState([
@@ -16,6 +16,7 @@ export default function SeasonMasterPage() {
   const [seasonName, setSeasonName] = useState('');
   const [seasonCode, setSeasonCode] = useState('');
   const [remarks, setRemarks] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
 
   useEffect(() => {
     api
@@ -47,6 +48,7 @@ export default function SeasonMasterPage() {
       seasonCode: seasonCode || seasonName.slice(0, 4).toUpperCase(),
       remarks,
     };
+    setErrorMsg('');
     setSeasons((prev) => [{ id: tempId, ...payload, status: 'Active' }, ...prev]);
     setSeasonName('');
     setSeasonCode('');
@@ -73,7 +75,10 @@ export default function SeasonMasterPage() {
           )
         );
       }
-    } catch {}
+    } catch (err) {
+      setSeasons((prev) => prev.filter((s) => s.id !== tempId));
+      setErrorMsg(err instanceof ApiClientError ? err.message : 'Failed to save season.');
+    }
   };
 
   return (
@@ -93,6 +98,11 @@ export default function SeasonMasterPage() {
       </div>
 
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-x-auto">
+        {errorMsg && (
+          <div className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+            {errorMsg}
+          </div>
+        )}
         <table className="w-full text-left text-xs">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 font-semibold text-slate-700 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">

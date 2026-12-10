@@ -16,6 +16,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { INITIAL_ROLES, RoleDefinition } from '@/lib/rbac';
+import { motion, AnimatePresence } from 'framer-motion';
+import { MotionButton, MotionCard, AnimatedModal } from '@/components/MotionPrimitives';
 
 interface ModuleConfig {
   id: string;
@@ -48,6 +50,29 @@ const SYSTEM_MODULES: ModuleConfig[] = [
   { id: 'limits', name: 'Cutting Limit Set', group: 'Settings', path: '/settings/cutting-limit', description: 'Factory excess cutting allowance formulas' },
   { id: 'parts', name: 'Garment Anatomical Parts', group: 'Settings', path: '/settings/garment-parts', description: '11 factory body & trim anatomical panels' },
   { id: 'roles', name: 'Roles & Security Matrix', group: 'Settings', path: '/settings/roles', description: 'Super Admin permission provisioning' },
+  { id: 'automations', name: 'AI Automation & Audit', group: 'Settings', path: '/settings/automations', description: 'Watchdog scan alerts & audit trail' },
+
+  { id: 'fabric-store', name: 'Fabric & Yarn Inventory', group: 'Fabric & Store', path: '/inventory/fabric-store', description: 'Grey & finished fabric lots, GSM & rack stock' },
+  { id: 'trims-store', name: 'Trims & Accessories Store', group: 'Fabric & Store', path: '/inventory/trims-store', description: 'Thread, labels, buttons & export carton ledger' },
+
+  { id: 'qc-inspect', name: 'Inline & Endline DHU Inspection', group: 'Quality', path: '/quality/inspection', description: 'AQL 2.5 inspections & line DHU% monitoring' },
+  { id: 'qc-reject', name: 'Defect & Rejection Ledger', group: 'Quality', path: '/quality/rejections', description: 'Cutting, sewing & finishing rejections by PO' },
+
+  { id: 'sub-wash', name: 'Wash, Print & Embroidery', group: 'Subcontract', path: '/subcontract/embellishment', description: 'Outside vendor challans & return balance tracking' },
+
+  { id: 'comm-btb', name: 'Back-to-Back (BTB) L/C', group: 'Commercial', path: '/commercial/btb-lc', description: 'Supplier import BTB L/Cs & bank maturity' },
+  { id: 'comm-ship', name: 'Shipment & Packing Tracker', group: 'Commercial', path: '/commercial/shipments', description: 'Ex-factory vessel bookings, cartons & FOB manifest' },
+
+  { id: 'acc-overview', name: 'Accounting Control Center', group: 'Accounting', path: '/accounting/overview', description: 'Cash & bank balance, L/C receivable & P&L ledger' },
+  { id: 'acc-vouchers', name: 'Voucher & Expense Ledger', group: 'Accounting', path: '/accounting/vouchers', description: 'Payment, Receipt, Journal & Contra vouchers' },
+  { id: 'acc-coa', name: 'Chart of Accounts & Trial Balance', group: 'Accounting', path: '/accounting/chart-of-accounts', description: 'General ledger heads & opening/closing balances' },
+  { id: 'acc-lc', name: 'Export L/C & Receivables', group: 'Accounting', path: '/accounting/receivables-payables', description: 'Master L/C bank realization & auto Receipt Voucher' },
+
+  { id: 'hr-overview', name: 'HR Control Center', group: 'HR & Payroll', path: '/hr/overview', description: 'Workforce headcount, attendance & manpower gaps' },
+  { id: 'hr-salary', name: 'Monthly Salary Sheet & Payslips', group: 'HR & Payroll', path: '/payroll/salary-sheet', description: 'BD Labor Law wage breakdown, 2x OT & voucher disbursement' },
+
+  { id: 'comp-machines', name: 'Machine Maintenance Registry', group: 'Compliance', path: '/compliance/machines', description: 'Floor sewing/cutting machine preventive maintenance' },
+  { id: 'comp-audits', name: 'Buyer Audit & Safety Compliance', group: 'Compliance', path: '/compliance/audits', description: 'BSCI, WRAP, RSC & fire/structural safety audits' },
 ];
 
 export default function RolesManagementPage() {
@@ -148,19 +173,26 @@ export default function RolesManagementPage() {
         </div>
 
         <div className="flex items-center space-x-3">
+          <AnimatePresence>
           {saveSuccess && (
-            <span className="flex items-center space-x-1 text-xs font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded dark:bg-emerald-950/50">
+            <motion.span
+              initial={{ opacity: 0, y: -4, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -4, scale: 0.95 }}
+              className="flex items-center space-x-1 text-xs font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded dark:bg-emerald-950/50"
+            >
               <CheckCircle2 className="h-3.5 w-3.5" />
               <span>Permissions Synchronized</span>
-            </span>
+            </motion.span>
           )}
-          <button
+          </AnimatePresence>
+          <MotionButton
             onClick={() => setIsNewRoleModalOpen(true)}
-            className="flex items-center space-x-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 active:scale-95 transition"
+            className="flex items-center space-x-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 transition"
           >
             <Plus className="h-4 w-4" />
             <span>Create New Role</span>
-          </button>
+          </MotionButton>
         </div>
       </div>
 
@@ -178,8 +210,10 @@ export default function RolesManagementPage() {
               const isDefault = ['role-superadmin', 'role-merchandiser', 'role-planner', 'role-production'].includes(r.id);
 
               return (
-                <div
+                <motion.div
                   key={r.id}
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.99 }}
                   onClick={() => setSelectedRole(r)}
                   className={`group relative flex cursor-pointer flex-col rounded-xl border p-3.5 transition ${
                     isSelected
@@ -211,7 +245,7 @@ export default function RolesManagementPage() {
                     </span>
 
                     {!isDefault && (
-                      <button
+                      <MotionButton
                         onClick={(e) => {
                           e.stopPropagation();
                           handleDeleteRole(r.id);
@@ -220,10 +254,10 @@ export default function RolesManagementPage() {
                         title="Delete Role"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      </MotionButton>
                     )}
                   </div>
-                </div>
+                </motion.div>
               );
             })}
           </div>
@@ -304,20 +338,19 @@ export default function RolesManagementPage() {
       </div>
 
       {/* Modal: Create New Role */}
-      {isNewRoleModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+      <AnimatedModal isOpen={isNewRoleModalOpen} onClose={() => setIsNewRoleModalOpen(false)} maxWidthClass="max-w-md">
+          <div className="w-full rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div className="flex items-center space-x-2">
                 <ShieldPlus className="h-5 w-5 text-blue-600" />
                 <h3 className="font-bold text-sm text-slate-900 dark:text-white">Create New Factory Role</h3>
               </div>
-              <button
+              <MotionButton
                 onClick={() => setIsNewRoleModalOpen(false)}
                 className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
               >
                 ✕
-              </button>
+              </MotionButton>
             </div>
 
             <form onSubmit={handleCreateNewRole} className="mt-4 space-y-4">
@@ -359,24 +392,23 @@ export default function RolesManagementPage() {
               </div>
 
               <div className="flex justify-end space-x-2 pt-2">
-                <button
+                <MotionButton
                   type="button"
                   onClick={() => setIsNewRoleModalOpen(false)}
                   className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
                 >
                   Cancel
-                </button>
-                <button
+                </MotionButton>
+                <MotionButton
                   type="submit"
                   className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow hover:bg-blue-700"
                 >
                   Provision Role
-                </button>
+                </MotionButton>
               </div>
             </form>
           </div>
-        </div>
-      )}
+      </AnimatedModal>
     </div>
   );
 }
