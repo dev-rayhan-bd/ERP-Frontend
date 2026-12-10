@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Plus, X, Package } from 'lucide-react';
+import { api } from '@/lib/api-client';
 
 export default function PurchaseOrdersClient({
   initialPos,
@@ -21,6 +22,16 @@ export default function PurchaseOrdersClient({
   const [orderQty, setOrderQty] = useState(20000);
   const [unitPrice, setUnitPrice] = useState(3.45);
   const [shipmentDate, setShipmentDate] = useState('2026-12-20');
+
+  useEffect(() => {
+    setPurchaseOrders(initialPos);
+  }, [initialPos]);
+  useEffect(() => {
+    if (!buyerId && buyers[0]?.id) setBuyerId(buyers[0].id);
+  }, [buyers, buyerId]);
+  useEffect(() => {
+    if (!styleId && styles[0]?.id) setStyleId(styles[0].id);
+  }, [styles, styleId]);
 
   const handleAddPo = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,21 +71,15 @@ export default function PurchaseOrdersClient({
     setIsModalOpen(false);
     setPoNo('');
 
-    if (typeof fetch === 'function') {
-      try {
-        const res = await fetch('/api/erp', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ entity: 'purchaseOrder', data: payload }),
-        });
-        if (res.ok) {
-          const json = await res.json();
-          if (json.data) {
-            setPurchaseOrders((prev) => prev.map((p) => (p.id === tempId ? json.data : p)));
-          }
-        }
-      } catch {}
-    }
+    try {
+      const json = await api.post('/merchandising/purchase-orders', {
+        ...payload,
+        orderDate: new Date().toISOString(),
+      });
+      if (json.data) {
+        setPurchaseOrders((prev) => prev.map((p) => (p.id === tempId ? json.data : p)));
+      }
+    } catch {}
   };
 
   return (

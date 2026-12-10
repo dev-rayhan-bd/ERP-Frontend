@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Clock, Search, Filter, Calendar, CheckCircle2, AlertTriangle, ArrowUpDown, Plus } from 'lucide-react';
+import { api } from '@/lib/api-client';
 
 export default function AttendanceDetailsPage() {
   const [selectedDate, setSelectedDate] = useState('2026-11-27');
@@ -100,9 +101,8 @@ export default function AttendanceDetailsPage() {
   });
 
   useEffect(() => {
-    if (typeof fetch !== 'function') return;
-    fetch('/api/erp?entity=attendance')
-      .then((r) => r.json())
+    api
+      .get<any[]>('/payroll/attendance?limit=100')
       .then((json) => {
         if (json.data && json.data.length > 0) setAttendanceRecords(json.data.map(mapRecord));
       })
@@ -112,34 +112,21 @@ export default function AttendanceDetailsPage() {
   const handleLogPunch = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsPunchOpen(false);
-    if (typeof fetch === 'function') {
-      try {
-        const res = await fetch('/api/erp', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            entity: 'attendance',
-            data: {
-              empCode: punchEmpCode,
-              attendDate: selectedDate,
-              inTime: punchIn,
-              outTime: punchOut,
-              status: punchStatus,
-              overtimeHours: Number(punchOt),
-              workingHours: punchStatus === 'A' ? 0 : 8,
-              lateMinutes: punchStatus === 'L' ? 15 : 0,
-            },
-          }),
-        });
-        if (res.ok) {
-          const json = await res.json();
-          if (json.data) {
-            const mapped = mapRecord(json.data);
-            setAttendanceRecords((prev) => [mapped, ...prev.filter((item) => item.empCode !== mapped.empCode)]);
-          }
-        }
-      } catch {}
-    }
+    try {
+      const json = await api.post<any>('/payroll/attendance', {
+        empCode: punchEmpCode,
+        attendDate: selectedDate,
+        inTime: punchIn,
+        outTime: punchOut,
+        status: punchStatus,
+        overtimeHours: Number(punchOt),
+        workingHours: punchStatus === 'A' ? 0 : 8,
+        lateMinutes: punchStatus === 'L' ? 15 : 0,
+      });
+      if (json.data) {
+        setAttendanceRecords((prev) => [mapRecord(json.data), ...prev.filter((x) => x.empCode !== punchEmpCode)]);
+      }
+    } catch {}
   };
 
   const filtered = attendanceRecords.filter((rec) => {

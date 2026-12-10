@@ -1,49 +1,84 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { ShieldCheck, UserCheck, KeyRound, Sparkles, AlertCircle, ArrowRight, ShieldAlert, Award } from 'lucide-react';
-import { PRESET_USERS, AppRole } from '@/lib/rbac';
+import {
+  ShieldCheck,
+  UserCheck,
+  KeyRound,
+  Sparkles,
+  AlertCircle,
+  ArrowRight,
+  ShieldAlert,
+  Award,
+  CheckCircle2,
+} from 'lucide-react';
+import { api, ApiClientError, setAuthSession } from '@/lib/api-client';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+
+interface LoginResponseData {
+  requiresOtp?: boolean;
+  identifier?: string;
+  accessToken?: string;
+  refreshToken?: string;
+  user?: {
+    id: string;
+    username: string;
+    email: string;
+    name: string;
+    role: string;
+    roleName: string;
+    factory: string;
+  };
+}
 
 export default function LoginPage() {
-  const router = useRouter();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [otpMode, setOtpMode] = useState(false);
+  const [otpIdentifier, setOtpIdentifier] = useState('');
+  const [otpCode, setOtpCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
 
   const demoAccounts = [
     {
       role: 'System Super Admin',
-      user: 'SUPERADMIN',
-      pass: '1234',
+      user: 'regardstech.team@gmail.com',
+      pass: 'ChangeMe@1234!',
       badge: 'Full Governance & Role Creation',
       icon: ShieldAlert,
-      color: 'border-red-200 dark:border-red-900 bg-red-50/50 dark:bg-red-950/30 text-red-700 dark:text-red-300',
+      color:
+        'border-red-200 dark:border-red-900 bg-red-50/50 dark:bg-red-950/30 text-red-700 dark:text-red-300',
     },
     {
       role: 'Production Merchandiser',
       user: 'REGARDSTECH',
-      pass: '1234',
+      pass: '',
       badge: 'Styles, POs, Pre-Costing & Margins',
       icon: UserCheck,
-      color: 'border-blue-200 dark:border-blue-900 bg-blue-50/50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300',
+      color:
+        'border-blue-200 dark:border-blue-900 bg-blue-50/50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300',
     },
     {
       role: 'Planning & TNA Manager',
       user: 'PLANNER',
-      pass: '1234',
+      pass: '',
       badge: 'Time & Action, Capacity & Critical Dates',
       icon: Award,
-      color: 'border-emerald-200 dark:border-emerald-900 bg-emerald-50/50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300',
+      color:
+        'border-emerald-200 dark:border-emerald-900 bg-emerald-50/50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300',
     },
     {
       role: 'Floor Production Admin',
       user: 'PRODUCTION',
-      pass: '1234',
+      pass: '',
       badge: 'Cutting, Sewing, Finishing & Hourly Board',
       icon: KeyRound,
-      color: 'border-purple-200 dark:border-purple-900 bg-purple-50/50 dark:bg-purple-950/30 text-purple-700 dark:text-purple-300',
+      color:
+        'border-purple-200 dark:border-purple-900 bg-purple-50/50 dark:bg-purple-950/30 text-purple-700 dark:text-purple-300',
     },
   ];
 
@@ -55,38 +90,76 @@ export default function LoginPage() {
     }
     setLoading(true);
     setError('');
+    setInfo('');
 
     try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identifier: username.trim(), password }),
-      });
-      const data = await res.json();
+      const res = await api.post<LoginResponseData>(
+        '/auth/login',
+        { identifier: username.trim(), password },
+        { skipAuthRedirect: true }
+      );
 
-      if (!res.ok) {
-        setError(data?.error || 'Invalid credentials.');
+      if (res.data?.requiresOtp) {
+        setOtpMode(true);
+        setOtpIdentifier(res.data.identifier || username.trim());
+        setInfo('A 6-digit OTP has been sent to your email.');
         setLoading(false);
         return;
       }
 
-      localStorage.setItem('rg_user', JSON.stringify(data.user));
-      window.location.href = '/dashboard';
-    } catch {
-      setError('Unable to reach authentication server.');
+      if (res.data?.accessToken && res.data?.user) {
+        setAuthSession({
+          accessToken: res.data.accessToken,
+          refreshToken: res.data.refreshToken,
+          user: res.data.user,
+        });
+        window.location.href = '/dashboard';
+      }
+    } catch (err) {
+      setError(
+        err instanceof ApiClientError
+          ? err.message
+          : 'Unable to reach authentication server.'
+      );
       setLoading(false);
     }
   };
 
-  const handleQuickSeedLogin = (userKey: string) => {
-    setLoading(true);
-    const session = PRESET_USERS[userKey];
-    if (session) {
-      localStorage.setItem('rg_user', JSON.stringify(session));
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^\d{6}$/.test(otpCode.trim())) {
+      setError('Please enter a valid 6-digit OTP.');
+      return;
     }
-    setTimeout(() => {
-      window.location.href = '/dashboard';
-    }, 200);
+    setLoading(true);
+    setError('');
+
+    try {
+      const res = await api.post<LoginResponseData>(
+        '/auth/otp/verify',
+        { identifier: otpIdentifier, otp: otpCode.trim(), purpose: 'LOGIN_2FA' },
+        { skipAuthRedirect: true }
+      );
+
+      if (res.data?.accessToken && res.data?.user) {
+        setAuthSession({
+          accessToken: res.data.accessToken,
+          refreshToken: res.data.refreshToken,
+          user: res.data.user,
+        });
+        window.location.href = '/dashboard';
+      }
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'OTP verification failed.');
+      setLoading(false);
+    }
+  };
+
+  const handlePrefillAccount = (identifier: string, defaultPass: string) => {
+    setOtpMode(false);
+    setError('');
+    setUsername(identifier);
+    setPassword(defaultPass);
   };
 
   return (
@@ -98,23 +171,25 @@ export default function LoginPage() {
             <ShieldCheck className="h-7 w-7 text-white" />
           </div>
           <h1 className="text-xl font-black tracking-tight">RegardsGarmentsERP</h1>
-          <p className="mt-1 text-xs text-blue-100">Role-Based Access Control & Enterprise Factory Security</p>
+          <p className="mt-1 text-xs text-blue-100">
+            Role-Based Access Control & Enterprise Factory Security
+          </p>
         </div>
 
         <div className="p-6 sm:p-8 space-y-6">
-          {/* Quick Seed Demo Logins */}
+          {/* Quick Role Prefill */}
           <div className="rounded-xl border border-dashed border-blue-300 bg-blue-50/50 p-4 dark:border-blue-900 dark:bg-blue-950/40">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2 text-xs font-bold uppercase tracking-wider text-blue-800 dark:text-blue-300">
                 <Sparkles className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                <span>1-Click Role Simulation Login</span>
+                <span>Enterprise Role Quick-Fill</span>
               </div>
               <span className="rounded bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800 dark:bg-blue-900 dark:text-blue-200">
-                RBAC Enabled
+                JWT + RBAC
               </span>
             </div>
             <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-400">
-              Select an account to test role boundaries and automated screen permission restrictions:
+              Select a role account to pre-fill credentials and sign in via secured backend JWT authentication:
             </p>
 
             <div className="mt-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -124,7 +199,7 @@ export default function LoginPage() {
                   <button
                     key={demo.user}
                     type="button"
-                    onClick={() => handleQuickSeedLogin(demo.user)}
+                    onClick={() => handlePrefillAccount(demo.user, demo.pass)}
                     disabled={loading}
                     className={`flex flex-col justify-between rounded-lg border p-3 text-left transition hover:scale-[1.01] active:scale-[0.99] shadow-sm ${demo.color}`}
                   >
@@ -135,10 +210,8 @@ export default function LoginPage() {
                       </div>
                       <ArrowRight className="h-3.5 w-3.5 opacity-60" />
                     </div>
-                    <div className="mt-2 text-[10px] opacity-80 line-clamp-2">
-                      {demo.badge}
-                    </div>
-                    <div className="mt-2 text-[9px] font-mono font-semibold uppercase tracking-wider opacity-60">
+                    <div className="mt-2 text-[10px] opacity-80 line-clamp-2">{demo.badge}</div>
+                    <div className="mt-2 text-[9px] font-mono font-semibold tracking-wider opacity-60 truncate w-full">
                       ID: {demo.user}
                     </div>
                   </button>
@@ -152,62 +225,93 @@ export default function LoginPage() {
               <div className="w-full border-t border-slate-200 dark:border-slate-800"></div>
             </div>
             <span className="relative bg-white px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:bg-slate-900">
-              or custom employee login
+              {otpMode ? 'two-factor otp verification' : 'secured employee login'}
             </span>
           </div>
 
-          {/* Regular Login Form */}
-          <form onSubmit={handleLogin} className="space-y-4">
-            {error && (
-              <div className="flex items-center space-x-2 rounded-lg bg-red-50 p-3 text-xs text-red-700 dark:bg-red-950/50 dark:text-red-400">
-                <AlertCircle className="h-4 w-4 shrink-0" />
-                <span>{error}</span>
-              </div>
-            )}
+          {error && (
+            <div className="flex items-center space-x-2 rounded-lg bg-red-50 p-3 text-xs text-red-700 dark:bg-red-950/50 dark:text-red-400">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Email / Employee ID / Username
-              </label>
-              <div className="relative mt-1">
-                <input
+          {info && (
+            <div className="flex items-center space-x-2 rounded-lg bg-emerald-50 p-3 text-xs text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>{info}</span>
+            </div>
+          )}
+
+          {!otpMode ? (
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="login-identifier">Email / Employee ID / Username</Label>
+                <Input
+                  id="login-identifier"
                   type="text"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="e.g. regardstech.team@gmail.com or SUPERADMIN"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   required
                 />
               </div>
-            </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Password</label>
-              <div className="relative mt-1">
-                <input
+              <div className="space-y-1.5">
+                <Label htmlFor="login-password">Password</Label>
+                <Input
+                  id="login-password"
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   required
                 />
               </div>
-            </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="flex w-full items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-xs font-bold text-white shadow hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 disabled:opacity-50"
-            >
-              {loading ? 'Authenticating with RBAC Engine...' : 'Sign In to Workspace'}
-            </button>
-          </form>
+              <Button type="submit" disabled={loading} className="w-full">
+                {loading ? 'Authenticating with RBAC Engine...' : 'Sign In to Workspace'}
+              </Button>
+            </form>
+          ) : (
+            <form onSubmit={handleVerifyOtp} className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="otp-code">6-Digit Verification Code</Label>
+                <Input
+                  id="otp-code"
+                  type="text"
+                  maxLength={6}
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value)}
+                  placeholder="123456"
+                  required
+                />
+              </div>
+
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setOtpMode(false);
+                    setOtpCode('');
+                    setError('');
+                  }}
+                  className="w-1/3"
+                >
+                  Back
+                </Button>
+                <Button type="submit" disabled={loading} className="w-2/3">
+                  {loading ? 'Verifying OTP...' : 'Verify & Sign In'}
+                </Button>
+              </div>
+            </form>
+          )}
         </div>
 
         {/* Footer */}
         <div className="border-t border-slate-100 bg-slate-50 px-6 py-3 text-center text-[11px] text-slate-400 dark:border-slate-800 dark:bg-slate-950">
-          RegardsGarmentsERP Enterprise Security Edition &bull; High Integrity RBAC Control
+          RegardsGarmentsERP Enterprise Security Edition &bull; JWT + Bcrypt + OTP + RBAC
         </div>
       </div>
     </div>

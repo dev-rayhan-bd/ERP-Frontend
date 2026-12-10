@@ -1,22 +1,27 @@
-import { prisma } from '@/lib/prisma';
+'use client';
+
+import React, { useEffect, useState } from 'react';
 import PurchaseOrdersClient from './PurchaseOrdersClient';
+import { api } from '@/lib/api-client';
 
-export const dynamic = 'force-dynamic';
+export default function PurchaseOrdersPage() {
+  const [purchaseOrders, setPurchaseOrders] = useState<unknown[]>([]);
+  const [buyers, setBuyers] = useState<unknown[]>([]);
+  const [styles, setStyles] = useState<unknown[]>([]);
 
-export default async function PurchaseOrdersPage() {
-  const [purchaseOrders, buyers, styles] = await Promise.all([
-    prisma.purchaseOrder.findMany({
-      include: {
-        buyer: true,
-        style: true,
-        colorBreakdowns: true,
-        workOrders: true,
-      },
-      orderBy: { createdAt: 'desc' },
-    }),
-    prisma.buyer.findMany({ orderBy: { name: 'asc' } }),
-    prisma.style.findMany({ orderBy: { styleNo: 'asc' } }),
-  ]);
+  useEffect(() => {
+    Promise.all([
+      api.get<unknown[]>('/merchandising/purchase-orders?limit=100'),
+      api.get<unknown[]>('/merchandising/buyers?limit=100'),
+      api.get<unknown[]>('/merchandising/styles?limit=100'),
+    ])
+      .then(([poRes, bRes, sRes]) => {
+        setPurchaseOrders(poRes.data || []);
+        setBuyers(bRes.data || []);
+        setStyles(sRes.data || []);
+      })
+      .catch(() => undefined);
+  }, []);
 
   return (
     <PurchaseOrdersClient

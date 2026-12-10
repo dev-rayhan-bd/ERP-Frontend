@@ -1,10 +1,14 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Plus, X, Building2 } from 'lucide-react';
+import { api } from '@/lib/api-client';
 
 export default function BuyersClient({ initialBuyers }: { initialBuyers: any[] }) {
   const [buyers, setBuyers] = useState(initialBuyers);
+  useEffect(() => {
+    setBuyers(initialBuyers);
+  }, [initialBuyers]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
@@ -44,21 +48,12 @@ export default function BuyersClient({ initialBuyers }: { initialBuyers: any[] }
     setContactPerson('');
     setEmail('');
 
-    if (typeof fetch === 'function') {
-      try {
-        const res = await fetch('/api/erp', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ entity: 'buyer', data: payload }),
-        });
-        if (res.ok) {
-          const json = await res.json();
-          if (json.data) {
-            setBuyers((prev) => prev.map((b) => (b.id === tempId ? json.data : b)));
-          }
-        }
-      } catch {}
-    }
+    try {
+      const json = await api.post('/merchandising/buyers', payload);
+      if (json.data) {
+        setBuyers((prev) => prev.map((b) => (b.id === tempId ? json.data : b)));
+      }
+    } catch {}
   };
 
   return (

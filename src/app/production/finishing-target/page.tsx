@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { api } from '@/lib/api-client';
 import {
   Save,
   Trash2,
@@ -112,31 +113,22 @@ export default function DailyFinishingTargetPage() {
   const handleSaveAll = async () => {
     setSaveSuccess(true);
     setTimeout(() => setSaveSuccess(false), 2500);
-    if (typeof fetch === 'function') {
-      try {
-        await fetch('/api/erp', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            entity: 'finishingTarget',
-            data: {
-              factory,
-              floor,
-              lineNo,
-              dateTime,
-              targetHour,
-              targetEffi,
-              qualityCount,
-              ironCount,
-              suckerCount,
-              polyCount,
-              packingCount,
-              remarks,
-            },
-          }),
-        });
-      } catch {}
-    }
+    await api
+      .post('/production/finishing-targets', {
+        factoryName: factory,
+        floorName: floor,
+        lineNo,
+        targetDate: dateTime,
+        targetHour: Number(targetHour),
+        targetEfficiencyPct: Number(targetEffi),
+        qualityManCount: Number(qualityCount),
+        ironManCount: Number(ironCount),
+        suckerManCount: Number(suckerCount),
+        polyManCount: Number(polyCount),
+        packingManCount: Number(packingCount),
+        remarks,
+      })
+      .catch(() => {});
   };
 
   return (

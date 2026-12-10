@@ -1,12 +1,18 @@
-import { prisma } from '@/lib/prisma';
+'use client';
+
+import React, { useEffect, useState } from 'react';
 import PoCombineClient from './PoCombineClient';
+import { api } from '@/lib/api-client';
 
-export const dynamic = 'force-dynamic';
+export default function PoCombinePage() {
+  const [pos, setPos] = useState<unknown[]>([]);
 
-export default async function PoCombinePage() {
-  const pos = await prisma.purchaseOrder.findMany({
-    include: { buyer: true, style: true },
-  });
+  useEffect(() => {
+    api
+      .get<unknown[]>('/merchandising/purchase-orders?limit=100')
+      .then((res) => setPos(res.data || []))
+      .catch(() => undefined);
+  }, []);
 
   return <PoCombineClient initialPos={pos} />;
 }

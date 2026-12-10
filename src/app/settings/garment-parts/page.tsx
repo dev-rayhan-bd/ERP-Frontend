@@ -1,12 +1,18 @@
-import { prisma } from '@/lib/prisma';
+'use client';
 
-export const dynamic = 'force-dynamic';
+import React, { useEffect, useState } from 'react';
 import { Scissors, CheckCircle2 } from 'lucide-react';
+import { api } from '@/lib/api-client';
 
-export default async function GarmentPartsPage() {
-  const parts = await prisma.garmentPart.findMany({
-    orderBy: { sortingOrder: 'asc' },
-  });
+export default function GarmentPartsPage() {
+  const [parts, setParts] = useState<any[]>([]);
+
+  useEffect(() => {
+    api
+      .get<any[]>('/settings/garment-parts?limit=100')
+      .then((res) => setParts(res.data || []))
+      .catch(() => undefined);
+  }, []);
 
   return (
     <div className="space-y-6">

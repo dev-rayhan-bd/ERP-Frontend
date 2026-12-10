@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, XCircle, Clock, AlertCircle, ShieldCheck } from 'lucide-react';
+import { api } from '@/lib/api-client';
 
 export default function LeaveApprovalPage() {
   const [pendingApprovals, setPendingApprovals] = useState([
@@ -36,9 +37,8 @@ export default function LeaveApprovalPage() {
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
   useEffect(() => {
-    if (typeof fetch !== 'function') return;
-    fetch('/api/erp?entity=leaveApplications')
-      .then((r) => r.json())
+    api
+      .get<any[]>('/payroll/leaves?status=Pending&limit=100')
       .then((json) => {
         if (json.data) {
           const pending = json.data
@@ -66,30 +66,14 @@ export default function LeaveApprovalPage() {
     setPendingApprovals((prev) => prev.filter((p) => p.id !== id));
     setActionSuccess(`Leave approved successfully for ${empName}`);
     setTimeout(() => setActionSuccess(null), 3000);
-    if (typeof fetch === 'function') {
-      try {
-        await fetch('/api/erp', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ entity: 'leaveAction', data: { id, action: 'approve' } }),
-        });
-      } catch {}
-    }
+    await api.patch(`/payroll/leaves/${id}/action`, { status: 'Approved', finalApproved: true }).catch(() => {});
   };
 
   const handleReject = async (id: string, empName: string) => {
     setPendingApprovals((prev) => prev.filter((p) => p.id !== id));
     setActionSuccess(`Leave request rejected for ${empName}`);
     setTimeout(() => setActionSuccess(null), 3000);
-    if (typeof fetch === 'function') {
-      try {
-        await fetch('/api/erp', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ entity: 'leaveAction', data: { id, action: 'reject' } }),
-        });
-      } catch {}
-    }
+    await api.patch(`/payroll/leaves/${id}/action`, { status: 'Rejected', finalApproved: false }).catch(() => {});
   };
 
   return (

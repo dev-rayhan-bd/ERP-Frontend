@@ -1,17 +1,18 @@
-import { prisma } from '@/lib/prisma';
+'use client';
 
-export const dynamic = 'force-dynamic';
+import React, { useEffect, useState } from 'react';
 import { Activity, Scissors, Layers, CheckCircle2, AlertTriangle, ArrowRight } from 'lucide-react';
+import { api } from '@/lib/api-client';
 
+export default function FactoryStatusPage() {
+  const [purchaseOrders, setPurchaseOrders] = useState<any[]>([]);
 
-export default async function FactoryStatusPage() {
-  const purchaseOrders = await prisma.purchaseOrder.findMany({
-    include: {
-      buyer: true,
-      style: true,
-    },
-    take: 5,
-  });
+  useEffect(() => {
+    api
+      .get<any[]>('/merchandising/purchase-orders?limit=5')
+      .then((res) => setPurchaseOrders(res.data || []))
+      .catch(() => undefined);
+  }, []);
 
   return (
     <div className="space-y-6">

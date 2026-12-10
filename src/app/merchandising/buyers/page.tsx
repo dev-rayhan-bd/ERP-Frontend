@@ -1,15 +1,18 @@
-import { prisma } from '@/lib/prisma';
+'use client';
+
+import React, { useEffect, useState } from 'react';
 import BuyersClient from './BuyersClient';
+import { api } from '@/lib/api-client';
 
-export const dynamic = 'force-dynamic';
+export default function BuyersPage() {
+  const [buyers, setBuyers] = useState<unknown[]>([]);
 
-export default async function BuyersPage() {
-  const buyers = await prisma.buyer.findMany({
-    include: {
-      _count: { select: { styles: true, purchaseOrders: true } },
-    },
-    orderBy: { createdAt: 'desc' },
-  });
+  useEffect(() => {
+    api
+      .get<unknown[]>('/merchandising/buyers?limit=100')
+      .then((res) => setBuyers(res.data || []))
+      .catch(() => undefined);
+  }, []);
 
   return <BuyersClient initialBuyers={buyers} />;
 }

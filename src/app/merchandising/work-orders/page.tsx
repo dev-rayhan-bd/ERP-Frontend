@@ -1,7 +1,6 @@
-import { prisma } from '@/lib/prisma';
 import { FileText, Plus, CheckCircle, Clock } from 'lucide-react';
 
-export default async function WorkOrdersPage() {
+export default function WorkOrdersPage() {
   const workOrderTypes = [
     { name: 'PO Style Wise Fabric Work Order', desc: 'Direct shell & trim fabric booking', code: 'FAB' },
     { name: 'Block Fabric Work Order', desc: 'Advance bulk greige fabric commitment', code: 'BLK' },

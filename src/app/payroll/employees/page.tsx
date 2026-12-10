@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Users, Plus, Search, ShieldCheck, CreditCard, Phone, Mail } from 'lucide-react';
+import { api } from '@/lib/api-client';
 
 export default function EmployeeDirectoryPage() {
   const [employees, setEmployees] = useState([
@@ -83,9 +84,8 @@ export default function EmployeeDirectoryPage() {
   });
 
   useEffect(() => {
-    if (typeof fetch !== 'function') return;
-    fetch('/api/erp?entity=employees')
-      .then((r) => r.json())
+    api
+      .get<any[]>('/payroll/employees?limit=100')
       .then((json) => {
         if (json.data && json.data.length > 0) setEmployees(json.data.map(formatEmp));
       })
@@ -118,21 +118,12 @@ export default function EmployeeDirectoryPage() {
     setIsModalOpen(false);
     setEmpName('');
 
-    if (typeof fetch === 'function') {
-      try {
-        const res = await fetch('/api/erp', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ entity: 'employee', data: payload }),
-        });
-        if (res.ok) {
-          const json = await res.json();
-          if (json.data) {
-            setEmployees((prev) => prev.map((item) => (item.id === tempId ? formatEmp(json.data) : item)));
-          }
-        }
-      } catch {}
-    }
+    try {
+      const json = await api.post<any>('/payroll/employees', payload);
+      if (json.data) {
+        setEmployees((prev) => prev.map((item) => (item.id === tempId ? formatEmp(json.data) : item)));
+      }
+    } catch {}
   };
 
   return (

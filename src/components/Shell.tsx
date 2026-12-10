@@ -30,6 +30,7 @@ import {
   Users,
 } from 'lucide-react';
 import { PRESET_USERS, UserSession, RoleDefinition, INITIAL_ROLES, isPathAllowedForRole } from '@/lib/rbac';
+import { api, clearAuthSession, setAuthSession } from '@/lib/api-client';
 
 export default function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -43,11 +44,6 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const [currentUser, setCurrentUser] = useState<UserSession>(PRESET_USERS.SUPERADMIN);
   const [customRoles, setCustomRoles] = useState<RoleDefinition[]>(INITIAL_ROLES);
 
-  // If on login page, render full screen without the dashboard shell
-  if (pathname === '/login') {
-    return <div className={`min-h-screen ${isDarkMode ? 'dark' : ''}`}>{children}</div>;
-  }
-
   // Sync theme, user session & custom roles from localStorage
   useEffect(() => {
     // Theme
@@ -60,20 +56,28 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       document.documentElement.classList.remove('dark');
     }
 
-    // User Session
+    // User Session: verify with backend /auth/me
     const savedUser = localStorage.getItem('rg_user');
     if (savedUser) {
       try {
-        const parsed = JSON.parse(savedUser);
-        setCurrentUser(parsed);
+        setCurrentUser(JSON.parse(savedUser));
       } catch (e) {
         console.error(e);
       }
-    } else {
-      // Default to SUPERADMIN so first-time reviewer has master controls
-      localStorage.setItem('rg_user', JSON.stringify(PRESET_USERS.SUPERADMIN));
-      setCurrentUser(PRESET_USERS.SUPERADMIN);
     }
+
+    api
+      .get<UserSession>('/auth/me')
+      .then((res) => {
+        if (res.data) {
+          setCurrentUser(res.data);
+          setAuthSession({ user: res.data });
+        }
+      })
+      .catch(() => {
+        clearAuthSession();
+        router.push('/login');
+      });
 
     // Custom Roles
     const savedRoles = localStorage.getItem('rg_custom_roles');
@@ -198,6 +202,10 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     'Regard Garments Ltd.',
   ];
 
+  if (pathname === '/login') {
+    return <div className={`min-h-screen ${isDarkMode ? 'dark' : ''}`}>{children}</div>;
+  }
+
   return (
     <div className={`min-h-screen ${isDarkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
       {/* Top Global Header */}
@@ -295,13 +303,18 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               </p>
               <p className="text-[10px] text-slate-400">{currentUser.roleName}</p>
             </div>
-            <Link
-              href="/login"
+            <button
+              type="button"
+              onClick={async () => {
+                await api.post('/auth/logout').catch(() => undefined);
+                clearAuthSession();
+                window.location.href = '/login';
+              }}
               className="p-1 text-slate-400 hover:text-red-500 transition ml-1"
               title="Logout / Switch User"
             >
               <LogOut className="h-3.5 w-3.5" />
-            </Link>
+            </button>
           </div>
         </div>
       </header>

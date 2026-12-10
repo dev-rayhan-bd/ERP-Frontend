@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Lock, Plus, Search, CheckCircle2, TrendingUp, AlertTriangle } from 'lucide-react';
+import { api } from '@/lib/api-client';
 
 export default function ManpowerBudgetPage() {
   const [budgets, setBudgets] = useState([
@@ -33,9 +34,8 @@ export default function ManpowerBudgetPage() {
   });
 
   useEffect(() => {
-    if (typeof fetch !== 'function') return;
-    fetch('/api/erp?entity=manpowerBudgets')
-      .then((r) => r.json())
+    api
+      .get<any[]>('/payroll/manpower-budgets?limit=100')
       .then((json) => {
         if (json.data && json.data.length > 0) setBudgets(json.data.map(mapBudget));
       })
@@ -58,21 +58,21 @@ export default function ManpowerBudgetPage() {
     setBudgets((prev) => [{ id: tempId, ...payload }, ...prev]);
     setIsModalOpen(false);
 
-    if (typeof fetch === 'function') {
-      try {
-        const res = await fetch('/api/erp', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ entity: 'manpowerBudget', data: payload }),
-        });
-        if (res.ok) {
-          const json = await res.json();
-          if (json.data) {
-            setBudgets((prev) => prev.map((b) => (b.id === tempId ? mapBudget(json.data) : b)));
-          }
-        }
-      } catch {}
-    }
+    try {
+      const json = await api.post<any>('/payroll/manpower-budgets', {
+        unit: payload.unit,
+        empCategory: payload.category,
+        department: payload.department,
+        section: payload.section,
+        lineNumber: payload.line,
+        designationGroup: payload.group,
+        existingManpower: payload.existing,
+        budgetManpower: payload.budget,
+      });
+      if (json.data) {
+        setBudgets((prev) => prev.map((b) => (b.id === tempId ? mapBudget(json.data) : b)));
+      }
+    } catch {}
   };
 
   const totalExisting = budgets.reduce((acc, b) => acc + b.existing, 0);

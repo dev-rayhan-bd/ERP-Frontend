@@ -1,6 +1,6 @@
-import { prisma } from '@/lib/prisma';
+'use client';
 
-export const dynamic = 'force-dynamic';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   TrendingUp,
@@ -8,26 +8,50 @@ import {
   Layers,
   Scissors,
   DollarSign,
-  AlertTriangle,
   ArrowUpRight,
   Clock,
   Activity,
 } from 'lucide-react';
+import { api } from '@/lib/api-client';
 
+interface DashboardSummary {
+  kpis: {
+    buyersCount: number;
+    stylesCount: number;
+    poCount: number;
+    totalOrderQty: number;
+    employeesCount: number;
+    pendingLeavesCount: number;
+    finishingTargetsCount: number;
+  };
+  recentPos: Array<{
+    id: string;
+    poNo: string;
+    orderQty: number;
+    unitPrice: number;
+    shipmentDate: string;
+    status: string;
+    buyer: { name: string; code: string };
+    style: { styleNo: string; productType: string };
+  }>;
+}
 
-export default async function DashboardPage() {
-  const [buyersCount, stylesCount, poCount, pos] = await Promise.all([
-    prisma.buyer.count(),
-    prisma.style.count(),
-    prisma.purchaseOrder.count(),
-    prisma.purchaseOrder.findMany({
-      include: { buyer: true, style: true },
-      take: 5,
-      orderBy: { createdAt: 'desc' },
-    }),
-  ]);
+export default function DashboardPage() {
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
 
-  const totalOrderQty = pos.reduce((acc, p) => acc + p.orderQty, 0);
+  useEffect(() => {
+    api
+      .get<DashboardSummary>('/dashboard/summary')
+      .then((res) => setSummary(res.data))
+      .catch(() => undefined);
+  }, []);
+
+  const buyersCount = summary?.kpis.buyersCount ?? 0;
+  const stylesCount = summary?.kpis.stylesCount ?? 0;
+  const poCount = summary?.kpis.poCount ?? 0;
+  const pos = summary?.recentPos ?? [];
+
+  const totalOrderQty = summary?.kpis.totalOrderQty ?? pos.reduce((acc, p) => acc + p.orderQty, 0);
   const totalFobValue = pos.reduce((acc, p) => acc + p.orderQty * p.unitPrice, 0);
 
   return (
@@ -117,7 +141,6 @@ export default async function DashboardPage() {
         </div>
       </div>
 
-      {/* Quick Launchpad & Active Orders Table */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Recent Purchase Orders Grid */}
         <div className="lg:col-span-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">

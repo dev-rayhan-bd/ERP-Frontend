@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Tag, Plus, CheckCircle2 } from 'lucide-react';
+import { api } from '@/lib/api-client';
 
 export default function BuyerBrandPage() {
   const [brands, setBrands] = useState([
@@ -15,12 +16,28 @@ export default function BuyerBrandPage() {
   const [brandName, setBrandName] = useState('');
   const [remarks, setRemarks] = useState('');
 
+  const [buyerList, setBuyerList] = useState<Array<{ id: string; name: string }>>([]);
+
   useEffect(() => {
-    if (typeof fetch !== 'function') return;
-    fetch('/api/erp?entity=buyerBrands')
-      .then((r) => r.json())
-      .then((json) => {
-        if (json.data && json.data.length > 0) setBrands(json.data);
+    Promise.all([
+      api.get<any[]>('/merchandising/buyer-brands?limit=100'),
+      api.get<Array<{ id: string; name: string }>>('/merchandising/buyers?limit=100'),
+    ])
+      .then(([brRes, bRes]) => {
+        const buyers = bRes.data || [];
+        setBuyerList(buyers);
+        const buyerMap = new Map(buyers.map((b) => [b.id, b.name]));
+        if (brRes.data && brRes.data.length > 0) {
+          setBrands(
+            brRes.data.map((br) => ({
+              id: br.id,
+              buyer: buyerMap.get(br.buyerId) || 'AURORA TEXTILES',
+              brandName: br.name,
+              remarks: br.remarks || '',
+              status: br.isActive ? 'Active' : 'Inactive',
+            }))
+          );
+        }
       })
       .catch(() => {});
   }, []);
@@ -35,19 +52,32 @@ export default function BuyerBrandPage() {
     setRemarks('');
     setIsModalOpen(false);
 
-    if (typeof fetch === 'function') {
-      try {
-        const res = await fetch('/api/erp', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ entity: 'buyerBrand', data: payload }),
+    try {
+      const matchedBuyer =
+        buyerList.find((b) => b.name === buyer) || buyerList[0];
+      if (matchedBuyer) {
+        const json = await api.post<any>('/merchandising/buyer-brands', {
+          buyerId: matchedBuyer.id,
+          name: payload.brandName,
+          remarks: payload.remarks,
         });
-        if (res.ok) {
-          const json = await res.json();
-          if (json.data) setBrands((prev) => prev.map((b) => (b.id === tempId ? json.data : b)));
+        if (json.data) {
+          setBrands((prev) =>
+            prev.map((b) =>
+              b.id === tempId
+                ? {
+                    id: json.data.id,
+                    buyer: matchedBuyer.name,
+                    brandName: json.data.name,
+                    remarks: json.data.remarks || '',
+                    status: json.data.isActive ? 'Active' : 'Inactive',
+                  }
+                : b
+            )
+          );
         }
-      } catch {}
-    }
+      }
+    } catch {}
   };
 
   return (

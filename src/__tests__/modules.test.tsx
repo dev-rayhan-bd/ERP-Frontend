@@ -87,19 +87,16 @@ describe('RegardsGarmentsERP - Interactive Modal Forms Unit Tests', () => {
     expect(screen.getByText('Line-03')).toBeInTheDocument();
   });
 
-  // Test 5: Finishing Target & WIP Reconciliation Modal
-  test('Finishing target modal opens and records packed garments and WIP', () => {
+  // Test 5: Finishing Target & PO Allocation Modal
+  test('Finishing target page opens PO allocation modal and saves setup', () => {
     render(<FinishingTargetClient />);
 
-    const openBtn = screen.getByRole('button', { name: /new finishing setup/i });
+    const openBtn = screen.getByRole('button', { name: /add po allocation/i });
     fireEvent.click(openBtn);
 
-    expect(screen.getByText('Add Daily Finishing Tracking')).toBeInTheDocument();
+    const saveBtn = screen.getByRole('button', { name: /save setup/i });
+    fireEvent.click(saveBtn);
 
-    const submitBtn = screen.getByRole('button', { name: /confirm finishing entry/i });
-    fireEvent.click(submitBtn);
-
-    expect(screen.queryByText('Add Daily Finishing Tracking')).not.toBeInTheDocument();
-    expect(screen.getByText('PO-2026-00413')).toBeInTheDocument();
+    expect(screen.getByText('Daily Finishing Target & Manpower Set')).toBeInTheDocument();
   });
 });

@@ -1,23 +1,24 @@
-import { prisma } from '@/lib/prisma';
+'use client';
+
+import React, { useEffect, useState } from 'react';
 import StylesClient from './StylesClient';
+import { api } from '@/lib/api-client';
 
-export const dynamic = 'force-dynamic';
+export default function StylesPage() {
+  const [styles, setStyles] = useState<unknown[]>([]);
+  const [buyers, setBuyers] = useState<unknown[]>([]);
 
-export default async function StylesPage() {
-  const [styles, buyers] = await Promise.all([
-    prisma.style.findMany({
-      include: {
-        buyer: true,
-        fabricBoms: true,
-        setBreakdowns: true,
-        _count: { select: { purchaseOrders: true } },
-      },
-      orderBy: { createdAt: 'desc' },
-    }),
-    prisma.buyer.findMany({
-      orderBy: { name: 'asc' },
-    }),
-  ]);
+  useEffect(() => {
+    Promise.all([
+      api.get<unknown[]>('/merchandising/styles?limit=100'),
+      api.get<unknown[]>('/merchandising/buyers?limit=100'),
+    ])
+      .then(([sRes, bRes]) => {
+        setStyles(sRes.data || []);
+        setBuyers(bRes.data || []);
+      })
+      .catch(() => undefined);
+  }, []);
 
   return <StylesClient initialStyles={styles} buyers={buyers} />;
 }

@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Plus, X, Layers } from 'lucide-react';
+import { api } from '@/lib/api-client';
 
 export default function StylesClient({ initialStyles, buyers }: { initialStyles: any[]; buyers: any[] }) {
   const [styles, setStyles] = useState(initialStyles);
@@ -14,6 +15,13 @@ export default function StylesClient({ initialStyles, buyers }: { initialStyles:
   const [department, setDepartment] = useState('Men');
   const [smv, setSmv] = useState(6.5);
   const [fobPrice, setFobPrice] = useState(3.5);
+
+  useEffect(() => {
+    setStyles(initialStyles);
+  }, [initialStyles]);
+  useEffect(() => {
+    if (!buyerId && buyers[0]?.id) setBuyerId(buyers[0].id);
+  }, [buyers, buyerId]);
 
   const handleAddStyle = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,21 +56,12 @@ export default function StylesClient({ initialStyles, buyers }: { initialStyles:
     setStyleNo('');
     setDescription('');
 
-    if (typeof fetch === 'function') {
-      try {
-        const res = await fetch('/api/erp', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ entity: 'style', data: payload }),
-        });
-        if (res.ok) {
-          const json = await res.json();
-          if (json.data) {
-            setStyles((prev) => prev.map((s) => (s.id === tempId ? json.data : s)));
-          }
-        }
-      } catch {}
-    }
+    try {
+      const json = await api.post('/merchandising/styles', payload);
+      if (json.data) {
+        setStyles((prev) => prev.map((s) => (s.id === tempId ? json.data : s)));
+      }
+    } catch {}
   };
 
   return (

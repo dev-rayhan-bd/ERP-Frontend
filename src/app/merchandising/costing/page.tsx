@@ -1,17 +1,18 @@
-import { prisma } from '@/lib/prisma';
+'use client';
+
+import React, { useEffect, useState } from 'react';
 import { DollarSign, Percent, Calculator } from 'lucide-react';
+import { api } from '@/lib/api-client';
 
-export const dynamic = 'force-dynamic';
+export default function CostingPage() {
+  const [styles, setStyles] = useState<any[]>([]);
 
-
-export default async function CostingPage() {
-  const styles = await prisma.style.findMany({
-    include: {
-      buyer: true,
-      fabricBoms: true,
-    },
-    orderBy: { createdAt: 'desc' },
-  });
+  useEffect(() => {
+    api
+      .get<any[]>('/merchandising/styles?limit=100')
+      .then((res) => setStyles(res.data || []))
+      .catch(() => undefined);
+  }, []);
 
   return (
     <div className="space-y-6">

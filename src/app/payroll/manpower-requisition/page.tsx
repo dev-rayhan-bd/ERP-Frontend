@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { FileText, Plus, CheckCircle2, Clock, XCircle, AlertCircle, Building2 } from 'lucide-react';
+import { api } from '@/lib/api-client';
 
 export default function ManpowerRequisitionPage() {
   const [requisitions, setRequisitions] = useState([
@@ -67,9 +68,8 @@ export default function ManpowerRequisitionPage() {
   });
 
   useEffect(() => {
-    if (typeof fetch !== 'function') return;
-    fetch('/api/erp?entity=manpowerRequisitions')
-      .then((r) => r.json())
+    api
+      .get<any[]>('/payroll/manpower-requisitions?limit=100')
       .then((json) => {
         if (json.data && json.data.length > 0) setRequisitions(json.data.map(mapReq));
       })
@@ -109,21 +109,22 @@ export default function ManpowerRequisitionPage() {
     setIsModalOpen(false);
     setRemarks('');
 
-    if (typeof fetch === 'function') {
-      try {
-        const res = await fetch('/api/erp', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ entity: 'manpowerRequisition', data: payload }),
-        });
-        if (res.ok) {
-          const json = await res.json();
-          if (json.data) {
-            setRequisitions((prev) => prev.map((r) => (r.id === tempId ? mapReq(json.data) : r)));
-          }
-        }
-      } catch {}
-    }
+    try {
+      const json = await api.post<any>('/payroll/manpower-requisitions', {
+        requisitionNo: nextSerial,
+        unit: payload.unit,
+        department: payload.department,
+        section: payload.section,
+        lineNumber: payload.line,
+        existingCount: payload.existing,
+        budgetCount: payload.budget,
+        requiredCount: payload.newRequired,
+        remarks: payload.remarks,
+      });
+      if (json.data) {
+        setRequisitions((prev) => prev.map((r) => (r.id === tempId ? mapReq(json.data) : r)));
+      }
+    } catch {}
   };
 
   return (

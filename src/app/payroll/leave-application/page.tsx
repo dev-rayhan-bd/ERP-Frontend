@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Calendar, Plus, Clock, CheckCircle2, UserCheck, AlertCircle } from 'lucide-react';
+import { api } from '@/lib/api-client';
 
 export default function LeaveApplicationPage() {
   const [leaves, setLeaves] = useState([
@@ -60,9 +61,8 @@ export default function LeaveApplicationPage() {
   });
 
   useEffect(() => {
-    if (typeof fetch !== 'function') return;
-    fetch('/api/erp?entity=leaveApplications')
-      .then((r) => r.json())
+    api
+      .get<any[]>('/payroll/leaves?limit=100')
       .then((json) => {
         if (json.data && json.data.length > 0) setLeaves(json.data.map(mapLeave));
       })
@@ -99,21 +99,12 @@ export default function LeaveApplicationPage() {
     setIsModalOpen(false);
     setReason('');
 
-    if (typeof fetch === 'function') {
-      try {
-        const res = await fetch('/api/erp', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ entity: 'leaveApplication', data: payload }),
-        });
-        if (res.ok) {
-          const json = await res.json();
-          if (json.data) {
-            setLeaves((prev) => prev.map((l) => (l.id === tempId ? mapLeave(json.data) : l)));
-          }
-        }
-      } catch {}
-    }
+    try {
+      const json = await api.post<any>('/payroll/leaves', payload);
+      if (json.data) {
+        setLeaves((prev) => prev.map((l) => (l.id === tempId ? mapLeave(json.data) : l)));
+      }
+    } catch {}
   };
 
   return (

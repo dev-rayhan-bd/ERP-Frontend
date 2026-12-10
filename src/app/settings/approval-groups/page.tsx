@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Layers, Plus, ArrowDown, UserCheck, ShieldCheck, CheckCircle2, Trash2 } from 'lucide-react';
+import { api } from '@/lib/api-client';
 
 export default function ApprovalGroupsPage() {
   const [groups, setGroups] = useState([
@@ -46,9 +47,8 @@ export default function ApprovalGroupsPage() {
   });
 
   useEffect(() => {
-    if (typeof fetch !== 'function') return;
-    fetch('/api/erp?entity=approvalGroups')
-      .then((r) => r.json())
+    api
+      .get<any[]>('/settings/approval-groups?limit=100')
       .then((json) => {
         if (json.data && json.data.length > 0) setGroups(json.data.map(mapGroup));
       })
@@ -74,21 +74,20 @@ export default function ApprovalGroupsPage() {
     setGroupName('');
     setIsModalOpen(false);
 
-    if (typeof fetch === 'function') {
-      try {
-        const res = await fetch('/api/erp', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ entity: 'approvalGroup', data: payload }),
-        });
-        if (res.ok) {
-          const json = await res.json();
-          if (json.data) {
-            setGroups((prev) => prev.map((g) => (g.id === tempId ? mapGroup(json.data) : g)));
-          }
-        }
-      } catch {}
-    }
+    try {
+      const json = await api.post<any>('/settings/approval-groups', {
+        groupName,
+        approvalType,
+        levelsCount,
+        members: [
+          { levelNumber: 2, username: 'PLANNER', userRole: 'Level 2 Initial Reviewer' },
+          { levelNumber: 1, username: 'SUPERADMIN', userRole: 'Level 1 Final Signoff' },
+        ],
+      });
+      if (json.data) {
+        setGroups((prev) => prev.map((g) => (g.id === tempId ? mapGroup(json.data) : g)));
+      }
+    } catch {}
   };
 
   return (

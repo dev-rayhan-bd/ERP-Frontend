@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Calendar, Plus } from 'lucide-react';
+import { api } from '@/lib/api-client';
 
 export default function SeasonMasterPage() {
   const [seasons, setSeasons] = useState([
@@ -17,11 +18,21 @@ export default function SeasonMasterPage() {
   const [remarks, setRemarks] = useState('');
 
   useEffect(() => {
-    if (typeof fetch !== 'function') return;
-    fetch('/api/erp?entity=seasons')
-      .then((r) => r.json())
+    api
+      .get<any[]>('/merchandising/seasons?limit=100')
       .then((json) => {
-        if (json.data && json.data.length > 0) setSeasons(json.data);
+        if (json.data && json.data.length > 0) {
+          setSeasons(
+            json.data.map((s) => ({
+              id: s.id,
+              buyer: 'All Buyers',
+              seasonName: s.name,
+              seasonCode: s.code || s.name.slice(0, 4).toUpperCase(),
+              remarks: 'Active seasonal export calendar',
+              status: s.isActive ? 'Active' : 'Inactive',
+            }))
+          );
+        }
       })
       .catch(() => {});
   }, []);
@@ -41,19 +52,28 @@ export default function SeasonMasterPage() {
     setSeasonCode('');
     setIsModalOpen(false);
 
-    if (typeof fetch === 'function') {
-      try {
-        const res = await fetch('/api/erp', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ entity: 'season', data: payload }),
-        });
-        if (res.ok) {
-          const json = await res.json();
-          if (json.data) setSeasons((prev) => prev.map((s) => (s.id === tempId ? json.data : s)));
-        }
-      } catch {}
-    }
+    try {
+      const json = await api.post<any>('/merchandising/seasons', {
+        name: payload.seasonName,
+        code: payload.seasonCode,
+      });
+      if (json.data) {
+        setSeasons((prev) =>
+          prev.map((s) =>
+            s.id === tempId
+              ? {
+                  id: json.data.id,
+                  buyer: 'All Buyers',
+                  seasonName: json.data.name,
+                  seasonCode: json.data.code || json.data.name.slice(0, 4).toUpperCase(),
+                  remarks: 'Active seasonal export calendar',
+                  status: json.data.isActive ? 'Active' : 'Inactive',
+                }
+              : s
+          )
+        );
+      }
+    } catch {}
   };
 
   return (
