@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Briefcase, Plus, Mail, Phone } from 'lucide-react';
 import { MotionButton, MotionCard, MotionTableRow, AnimatedModal } from '@/components/MotionPrimitives';
+import { api } from '@/lib/api-client';
 
 export default function BuyingAgentPage() {
   const [agents, setAgents] = useState([
@@ -35,13 +36,45 @@ export default function BuyingAgentPage() {
   const [mobile, setMobile] = useState('');
   const [email, setEmail] = useState('');
 
-  const handleAdd = (e: React.FormEvent) => {
+  useEffect(() => {
+    api
+      .get<Array<{
+        id: string;
+        name: string;
+        agentType: string;
+        contactPerson?: string;
+        phone?: string;
+        email?: string;
+        commissionPct: number;
+        isActive: boolean;
+      }>>('/merchandising/buying-agents?limit=100')
+      .then((res) => {
+        if (res.data && res.data.length > 0) {
+          setAgents(
+            res.data.map((a) => ({
+              id: a.id,
+              name: a.name,
+              agentType: a.agentType,
+              contactPerson: a.contactPerson || '-',
+              mobile: a.phone || '-',
+              email: a.email || '-',
+              commissionPct: a.commissionPct,
+              status: a.isActive ? 'Active' : 'Inactive',
+            }))
+          );
+        }
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
+    const tempId = Date.now().toString();
     setAgents([
       ...agents,
       {
-        id: Date.now().toString(),
+        id: tempId,
         name,
         agentType,
         contactPerson,
@@ -51,8 +84,25 @@ export default function BuyingAgentPage() {
         status: 'Active',
       },
     ]);
+    const payload = {
+      name,
+      agentType,
+      contactPerson,
+      phone: mobile,
+      email,
+      commissionPct: 2.5,
+    };
     setName('');
     setIsModalOpen(false);
+
+    await api
+      .post<{ id: string }>('/merchandising/buying-agents', payload)
+      .then((res) => {
+        if (res.data?.id) {
+          setAgents((prev) => prev.map((a) => (a.id === tempId ? { ...a, id: res.data.id } : a)));
+        }
+      })
+      .catch(() => undefined);
   };
 
   return (

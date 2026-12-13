@@ -51,8 +51,8 @@ export default function MachinesMaintenancePage() {
         brandModel,
         floorName,
         lineNo,
-        status: 'Running',
-        nextServiceDue,
+        status: 'Operational',
+        nextServiceDate: nextServiceDue,
       });
       if (res.data) {
         setRows((prev) => [res.data, ...prev]);

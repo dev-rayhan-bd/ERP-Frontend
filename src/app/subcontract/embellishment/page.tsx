@@ -62,8 +62,8 @@ export default function WashEmbellishmentPage() {
         poNo,
         colorName,
         sentPcs: Number(sentPcs),
-        ratePerPcs: Number(ratePerPcs),
-        expectedDate,
+        ratePerPc: Number(ratePerPcs),
+        returnDate: expectedDate,
       });
       if (res.data) {
         setRows((prev) => [res.data, ...prev]);

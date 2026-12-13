@@ -90,19 +90,21 @@ export async function apiRequest<T = unknown>(
 ): Promise<ApiResponse<T>> {
   const { skipAuthRedirect, headers, ...rest } = options;
 
-  const makeHeaders = () => {
+  const makeHeaders = (isFormData = false) => {
     const token = getStoredAccessToken();
     return {
-      'Content-Type': 'application/json',
+      ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(headers || {}),
     };
   };
 
+  const isFormData = typeof FormData !== 'undefined' && rest.body instanceof FormData;
+
   let res = await fetch(`${API_BASE_URL}${path}`, {
     ...rest,
     credentials: 'include',
-    headers: makeHeaders(),
+    headers: makeHeaders(isFormData),
   });
 
   if (res.status === 401 && !path.startsWith('/auth/login') && !path.startsWith('/auth/refresh-token')) {
@@ -111,7 +113,7 @@ export async function apiRequest<T = unknown>(
       res = await fetch(`${API_BASE_URL}${path}`, {
         ...rest,
         credentials: 'include',
-        headers: makeHeaders(),
+        headers: makeHeaders(isFormData),
       });
     } else if (!skipAuthRedirect && typeof window !== 'undefined' && window.location.pathname !== '/login') {
       clearAuthSession();
@@ -136,10 +138,49 @@ export async function apiRequest<T = unknown>(
 export const api = {
   get: <T = unknown>(path: string, opts?: RequestInit & { skipAuthRedirect?: boolean }) =>
     apiRequest<T>(path, { method: 'GET', ...opts }),
-  post: <T = unknown>(path: string, body?: unknown, opts?: RequestInit & { skipAuthRedirect?: boolean }) =>
-    apiRequest<T>(path, { method: 'POST', body: JSON.stringify(body ?? {}), ...opts }),
-  patch: <T = unknown>(path: string, body?: unknown, opts?: RequestInit & { skipAuthRedirect?: boolean }) =>
-    apiRequest<T>(path, { method: 'PATCH', body: JSON.stringify(body ?? {}), ...opts }),
+  post: <T = unknown>(
+    path: string,
+    body?: unknown,
+    opts?: RequestInit & { skipAuthRedirect?: boolean; idempotencyKey?: string }
+  ) =>
+    apiRequest<T>(path, {
+      method: 'POST',
+      body: JSON.stringify(body ?? {}),
+      ...opts,
+      headers: {
+        ...(opts?.idempotencyKey ? { 'Idempotency-Key': opts.idempotencyKey } : {}),
+        ...(opts?.headers || {}),
+      },
+    }),
+  patch: <T = unknown>(
+    path: string,
+    body?: unknown,
+    opts?: RequestInit & { skipAuthRedirect?: boolean; idempotencyKey?: string }
+  ) =>
+    apiRequest<T>(path, {
+      method: 'PATCH',
+      body: JSON.stringify(body ?? {}),
+      ...opts,
+      headers: {
+        ...(opts?.idempotencyKey ? { 'Idempotency-Key': opts.idempotencyKey } : {}),
+        ...(opts?.headers || {}),
+      },
+    }),
   delete: <T = unknown>(path: string, opts?: RequestInit & { skipAuthRedirect?: boolean }) =>
     apiRequest<T>(path, { method: 'DELETE', ...opts }),
+  uploadMultipart: <T = unknown>(
+    path: string,
+    file: File | null,
+    data: Record<string, unknown>,
+    idempotencyKey?: string
+  ) => {
+    const formData = new FormData();
+    if (file) formData.append('image', file);
+    formData.append('data', JSON.stringify(data));
+    return apiRequest<T>(path, {
+      method: 'POST',
+      body: formData,
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
+    });
+  },
 };

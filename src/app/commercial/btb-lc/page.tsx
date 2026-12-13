@@ -46,12 +46,12 @@ export default function BtbLcPage() {
     try {
       const res = await api.post<BtbRow>('/commercial/btb-lcs', {
         btbLcNo,
-        masterLcNo,
+        masterExportLc: masterLcNo,
         supplierName,
         category,
-        lcValueUsd: Number(lcValueUsd),
+        valueUsd: Number(lcValueUsd),
         maturityDate,
-        bankName,
+        issuingBank: bankName,
       });
       if (res.data) {
         setRows((prev) => [res.data, ...prev]);

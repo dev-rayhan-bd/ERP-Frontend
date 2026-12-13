@@ -1,6 +1,50 @@
-import { AlertTriangle, Clock } from 'lucide-react';
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { AlertTriangle } from 'lucide-react';
+import { api } from '@/lib/api-client';
+
+interface OverdueMilestone {
+  id: string;
+  poNo: string;
+  buyerName: string;
+  taskName: string;
+  planDate: string;
+  shipmentDate: string;
+  delayDays: number;
+  escalatedToMd: boolean;
+}
 
 export default function MissingDatesPage() {
+  const [rows, setRows] = useState<OverdueMilestone[]>([
+    {
+      id: 'demo-1',
+      poNo: 'PO-2026-00398',
+      buyerName: 'ZENITH APPAREL CO.',
+      taskName: 'Bulk Yarn In-House Delivery',
+      planDate: '2026-11-12',
+      shipmentDate: '2026-11-30',
+      delayDays: 5,
+      escalatedToMd: false,
+    },
+  ]);
+
+  useEffect(() => {
+    api
+      .get<OverdueMilestone[]>('/planning/missing-dates?limit=100')
+      .then((res) => {
+        if (res.data && res.data.length > 0) setRows(res.data);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const handleEscalate = async (id: string) => {
+    setRows((prev) => prev.map((r) => (r.id === id ? { ...r, escalatedToMd: true } : r)));
+    if (!id.startsWith('demo-')) {
+      await api.post(`/planning/tna/${id}/escalate`, {}).catch(() => undefined);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
@@ -32,19 +76,26 @@ export default function MissingDatesPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              <tr className="hover:bg-slate-50/50">
-                <td className="py-2.5 px-3 font-mono font-bold text-blue-600">PO-2026-00398</td>
-                <td className="py-2.5 px-3">ZENITH APPAREL CO.</td>
-                <td className="py-2.5 px-3 font-bold text-red-600">Bulk Yarn In-House Delivery</td>
-                <td className="py-2.5 px-3 font-mono">12-Nov-2026</td>
-                <td className="py-2.5 px-3 font-mono">30-Nov-2026</td>
-                <td className="py-2.5 px-3 text-center font-black text-red-600 text-sm">+5 Days</td>
-                <td className="py-2.5 px-3 text-center">
-                  <button className="rounded bg-red-600 hover:bg-red-700 text-white px-2.5 py-1 text-[10px] font-bold">
-                    Escalate to MD
-                  </button>
-                </td>
-              </tr>
+              {rows.map((r) => (
+                <tr key={r.id} className="hover:bg-slate-50/50">
+                  <td className="py-2.5 px-3 font-mono font-bold text-blue-600">{r.poNo}</td>
+                  <td className="py-2.5 px-3">{r.buyerName}</td>
+                  <td className="py-2.5 px-3 font-bold text-red-600">{r.taskName}</td>
+                  <td className="py-2.5 px-3 font-mono">{new Date(r.planDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</td>
+                  <td className="py-2.5 px-3 font-mono">{new Date(r.shipmentDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</td>
+                  <td className="py-2.5 px-3 text-center font-black text-red-600 text-sm">+{r.delayDays} Days</td>
+                  <td className="py-2.5 px-3 text-center">
+                    <button
+                      type="button"
+                      disabled={r.escalatedToMd}
+                      onClick={() => handleEscalate(r.id)}
+                      className="rounded bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white px-2.5 py-1 text-[10px] font-bold"
+                    >
+                      {r.escalatedToMd ? 'Escalated to MD' : 'Escalate to MD'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>

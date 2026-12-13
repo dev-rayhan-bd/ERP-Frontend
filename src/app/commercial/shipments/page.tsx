@@ -58,12 +58,12 @@ export default function ShipmentsPage() {
         styleNo,
         invoiceNo,
         exFactoryDate,
-        vesselMode,
+        mode: vesselMode,
         blAwbNo,
-        cartonsQty: Number(cartonsQty),
+        cartons: Number(cartonsQty),
         shippedPcs: Number(shippedPcs),
-        fobValueUsd: Number(fobValueUsd),
-        destination,
+        fobUsd: Number(fobValueUsd),
+        destinationPort: destination,
       });
       if (res.data) {
         setRows((prev) => [...prev, res.data]);

@@ -42,8 +42,39 @@ export default function TrimsStorePage() {
 
   useEffect(() => {
     api
-      .get<TrimsItem[]>('/inventory/trims')
-      .then((res) => setItems(res.data || []))
+      .get<Array<{
+        id: string;
+        skuCode: string;
+        description: string;
+        category: string;
+        buyerName: string;
+        poNo: string;
+        uom: string;
+        receivedQty: number;
+        issuedQty: number;
+        reorderLevel: number;
+        binLocation?: string;
+        status: string;
+      }>>('/inventory/trims-skus?limit=100')
+      .then((res) =>
+        setItems(
+          (res.data || []).map((t) => ({
+            id: t.id,
+            itemCode: t.skuCode,
+            itemName: t.description,
+            category: t.category,
+            buyerName: t.buyerName,
+            poNo: t.poNo,
+            uom: t.uom,
+            receivedQty: t.receivedQty,
+            issuedQty: t.issuedQty,
+            balanceQty: t.receivedQty - t.issuedQty,
+            reorderQty: t.reorderLevel,
+            binLocation: t.binLocation || '-',
+            status: t.status,
+          }))
+        )
+      )
       .finally(() => setLoading(false));
   }, []);
 
@@ -51,19 +82,50 @@ export default function TrimsStorePage() {
     e.preventDefault();
     setErrorMsg('');
     try {
-      const res = await api.post<TrimsItem>('/inventory/trims', {
-        itemCode,
-        itemName,
+      const res = await api.post<{
+        id: string;
+        skuCode: string;
+        description: string;
+        category: string;
+        buyerName: string;
+        poNo: string;
+        uom: string;
+        receivedQty: number;
+        issuedQty: number;
+        reorderLevel: number;
+        binLocation?: string;
+        status: string;
+      }>('/inventory/trims-skus', {
+        skuCode: itemCode,
+        description: itemName,
         category,
         buyerName,
         poNo,
         uom,
         receivedQty: Number(receivedQty),
-        reorderQty: Number(reorderQty),
+        reorderLevel: Number(reorderQty),
         binLocation,
       });
       if (res.data) {
-        setItems((prev) => [res.data, ...prev]);
+        const t = res.data;
+        setItems((prev) => [
+          {
+            id: t.id,
+            itemCode: t.skuCode,
+            itemName: t.description,
+            category: t.category,
+            buyerName: t.buyerName,
+            poNo: t.poNo,
+            uom: t.uom,
+            receivedQty: t.receivedQty,
+            issuedQty: t.issuedQty,
+            balanceQty: t.receivedQty - t.issuedQty,
+            reorderQty: t.reorderLevel,
+            binLocation: t.binLocation || '-',
+            status: t.status,
+          },
+          ...prev,
+        ]);
         setIsModalOpen(false);
         setItemCode('');
         setItemName('');
@@ -78,12 +140,28 @@ export default function TrimsStorePage() {
     if (!adjustTarget || deltaQty <= 0) return;
     setErrorMsg('');
     try {
-      const res = await api.patch<TrimsItem>(`/inventory/trims/${adjustTarget.item.id}`, {
-        deltaReceive: adjustTarget.mode === 'receive' ? Number(deltaQty) : 0,
-        deltaIssue: adjustTarget.mode === 'issue' ? Number(deltaQty) : 0,
+      const res = await api.post<{
+        id: string;
+        receivedQty: number;
+        issuedQty: number;
+        status: string;
+      }>(`/inventory/trims-skus/${adjustTarget.item.id}/issue`, {
+        quantity: Number(deltaQty),
       });
       if (res.data) {
-        setItems((prev) => prev.map((it) => (it.id === res.data.id ? res.data : it)));
+        setItems((prev) =>
+          prev.map((it) =>
+            it.id === res.data.id
+              ? {
+                  ...it,
+                  receivedQty: res.data.receivedQty,
+                  issuedQty: res.data.issuedQty,
+                  balanceQty: res.data.receivedQty - res.data.issuedQty,
+                  status: res.data.status,
+                }
+              : it
+          )
+        );
         setAdjustTarget(null);
       }
     } catch (err) {

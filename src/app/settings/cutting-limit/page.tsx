@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Sliders, ShieldAlert, Plus, X } from 'lucide-react';
+import { api } from '@/lib/api-client';
 
 export default function CuttingLimitClient() {
   const [limits, setLimits] = useState([
@@ -17,7 +18,38 @@ export default function CuttingLimitClient() {
   const [excess, setExcess] = useState('2.0%');
   const [shortShip, setShortShip] = useState('1.5%');
 
-  const handleAddLimit = (e: React.FormEvent) => {
+  const [buyerList, setBuyerList] = useState<Array<{ id: string; name: string }>>([]);
+
+  useEffect(() => {
+    Promise.all([
+      api.get<Array<{
+        buyerName: string;
+        itemType: string;
+        orderQtyFrom: number;
+        orderQtyTo: number;
+        excessCutAllowed: number;
+        shortShipAllowed: number;
+      }>>('/settings/cutting-limits?limit=100'),
+      api.get<Array<{ id: string; name: string }>>('/merchandising/buyers?limit=100'),
+    ])
+      .then(([limRes, bRes]) => {
+        if (bRes.data) setBuyerList(bRes.data);
+        if (limRes.data && limRes.data.length > 0) {
+          setLimits(
+            limRes.data.map((l) => ({
+              buyer: l.buyerName,
+              itemType: l.itemType,
+              range: `${l.orderQtyFrom.toLocaleString()} - ${l.orderQtyTo.toLocaleString()} Pcs`,
+              excess: `${l.excessCutAllowed}%`,
+              shortShip: `${l.shortShipAllowed}%`,
+            }))
+          );
+        }
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const handleAddLimit = async (e: React.FormEvent) => {
     e.preventDefault();
     const newLimit = {
       buyer,
@@ -28,6 +60,23 @@ export default function CuttingLimitClient() {
     };
     setLimits([...limits, newLimit]);
     setIsModalOpen(false);
+
+    const matchedBuyer = buyerList.find((b) => b.name === buyer) || buyerList[0];
+    if (matchedBuyer) {
+      const nums = range.replace(/,/g, '').match(/\d+/g) || ['1', '50000'];
+      await api
+        .post('/settings/cutting-limits', {
+          buyerId: matchedBuyer.id,
+          buyerName: buyer,
+          itemType,
+          orderQtyFrom: Number(nums[0] || 1),
+          orderQtyTo: Number(nums[1] || 50000),
+          excessCutAllowed: parseFloat(excess) || 3,
+          shortShipAllowed: parseFloat(shortShip) || 2,
+          requiresMdApproval: true,
+        })
+        .catch(() => undefined);
+    }
   };
 
   return (

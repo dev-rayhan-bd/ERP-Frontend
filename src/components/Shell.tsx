@@ -270,6 +270,34 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     document.documentElement.classList.toggle('dark', dark);
     setIsDarkMode(dark);
 
+    api
+      .get<Array<{
+        id: string;
+        code: string;
+        name: string;
+        description?: string;
+        color?: string;
+        permissions?: Array<{ routePath: string; canRead: boolean }>;
+      }>>('/settings/roles?limit=50')
+      .then((res) => {
+        if (res.data && res.data.length > 0) {
+          const mapped: RoleDefinition[] = res.data.map((r) => ({
+            id: r.id,
+            code: r.code as RoleDefinition['code'],
+            name: r.name,
+            description: r.description || '',
+            color: r.color || 'bg-blue-500/10 text-blue-600 border-blue-200',
+            allowedPaths:
+              r.code === 'SUPERADMIN'
+                ? ['*']
+                : (r.permissions || []).filter((p) => p.canRead).map((p) => p.routePath),
+          }));
+          setCustomRoles(mapped);
+          localStorage.setItem('rg_custom_roles', JSON.stringify(mapped));
+        }
+      })
+      .catch(() => undefined);
+
     const savedRoles = localStorage.getItem('rg_custom_roles');
     if (savedRoles) {
       try {

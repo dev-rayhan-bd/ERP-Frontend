@@ -46,8 +46,43 @@ export default function FabricStorePage() {
 
   useEffect(() => {
     api
-      .get<FabricItem[]>('/inventory/fabrics')
-      .then((res) => setItems(res.data || []))
+      .get<Array<{
+        id: string;
+        itemCode: string;
+        buyerName: string;
+        styleNo: string;
+        fabricType: string;
+        yarnCount: string;
+        color: string;
+        dyeLotNo: string;
+        gsm: number;
+        receivedKg: number;
+        issuedKg: number;
+        reorderKg: number;
+        rackLocation?: string;
+        status: string;
+      }>>('/inventory/fabric-lots?limit=100')
+      .then((res) =>
+        setItems(
+          (res.data || []).map((f) => ({
+            id: f.id,
+            itemCode: f.itemCode,
+            buyerName: f.buyerName,
+            styleNo: f.styleNo,
+            fabricType: f.fabricType,
+            yarnCount: f.yarnCount,
+            colorName: f.color,
+            lotNo: f.dyeLotNo,
+            gsm: f.gsm,
+            receivedKg: f.receivedKg,
+            issuedKg: f.issuedKg,
+            balanceKg: f.receivedKg - f.issuedKg,
+            reorderLevelKg: f.reorderKg,
+            rackLocation: f.rackLocation || '-',
+            status: f.status,
+          }))
+        )
+      )
       .finally(() => setLoading(false));
   }, []);
 
@@ -55,21 +90,56 @@ export default function FabricStorePage() {
     e.preventDefault();
     setErrorMsg('');
     try {
-      const res = await api.post<FabricItem>('/inventory/fabrics', {
+      const res = await api.post<{
+        id: string;
+        itemCode: string;
+        buyerName: string;
+        styleNo: string;
+        fabricType: string;
+        yarnCount: string;
+        color: string;
+        dyeLotNo: string;
+        gsm: number;
+        receivedKg: number;
+        issuedKg: number;
+        reorderKg: number;
+        rackLocation?: string;
+        status: string;
+      }>('/inventory/fabric-lots', {
         itemCode,
         buyerName,
         styleNo,
         fabricType,
         yarnCount,
-        colorName,
-        lotNo,
+        color: colorName,
+        dyeLotNo: lotNo,
         gsm: Number(gsm),
         receivedKg: Number(receivedKg),
-        reorderLevelKg: Number(reorderLevelKg),
+        reorderKg: Number(reorderLevelKg),
         rackLocation,
       });
       if (res.data) {
-        setItems((prev) => [res.data, ...prev]);
+        const f = res.data;
+        setItems((prev) => [
+          {
+            id: f.id,
+            itemCode: f.itemCode,
+            buyerName: f.buyerName,
+            styleNo: f.styleNo,
+            fabricType: f.fabricType,
+            yarnCount: f.yarnCount,
+            colorName: f.color,
+            lotNo: f.dyeLotNo,
+            gsm: f.gsm,
+            receivedKg: f.receivedKg,
+            issuedKg: f.issuedKg,
+            balanceKg: f.receivedKg - f.issuedKg,
+            reorderLevelKg: f.reorderKg,
+            rackLocation: f.rackLocation || '-',
+            status: f.status,
+          },
+          ...prev,
+        ]);
         setIsModalOpen(false);
         setItemCode('');
         setLotNo('');
@@ -84,12 +154,28 @@ export default function FabricStorePage() {
     if (!adjustTarget || deltaKg <= 0) return;
     setErrorMsg('');
     try {
-      const res = await api.patch<FabricItem>(`/inventory/fabrics/${adjustTarget.item.id}`, {
-        deltaReceive: adjustTarget.mode === 'receive' ? Number(deltaKg) : 0,
-        deltaIssue: adjustTarget.mode === 'issue' ? Number(deltaKg) : 0,
+      const res = await api.post<{
+        id: string;
+        receivedKg: number;
+        issuedKg: number;
+        status: string;
+      }>(`/inventory/fabric-lots/${adjustTarget.item.id}/issue`, {
+        quantity: Number(deltaKg),
       });
       if (res.data) {
-        setItems((prev) => prev.map((it) => (it.id === res.data.id ? res.data : it)));
+        setItems((prev) =>
+          prev.map((it) =>
+            it.id === res.data.id
+              ? {
+                  ...it,
+                  receivedKg: res.data.receivedKg,
+                  issuedKg: res.data.issuedKg,
+                  balanceKg: res.data.receivedKg - res.data.issuedKg,
+                  status: res.data.status,
+                }
+              : it
+          )
+        );
         setAdjustTarget(null);
       }
     } catch (err) {

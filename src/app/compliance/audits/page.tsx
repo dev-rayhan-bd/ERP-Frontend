@@ -48,12 +48,12 @@ export default function ComplianceAuditsPage() {
       const res = await api.post<AuditRow>('/compliance/audits', {
         auditCode,
         standardName,
-        auditorBody,
+        auditBody: auditorBody,
         auditDate,
         expiryDate,
-        scoreGrade,
-        openCapCount: Number(openCapCount),
-        status: Number(openCapCount) > 0 ? 'CAP In Progress' : 'Valid',
+        gradeScore: scoreGrade,
+        openCaps: Number(openCapCount),
+        status: 'Valid',
         remarks,
       });
       if (res.data) {

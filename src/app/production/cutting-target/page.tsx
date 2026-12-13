@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Plus, X, Scissors } from 'lucide-react';
 import { MotionButton, MotionCard, MotionTableRow, AnimatedModal } from '@/components/MotionPrimitives';
+import { api } from '@/lib/api-client';
 
 export default function CuttingTargetClient() {
   const [allocations, setAllocations] = useState([
@@ -27,7 +28,38 @@ export default function CuttingTargetClient() {
   const [cutBalance, setCutBalance] = useState(1500);
   const [dayTarget, setDayTarget] = useState(2100);
 
-  const handleAddAllocation = (e: React.FormEvent) => {
+  useEffect(() => {
+    api
+      .get<Array<{
+        tableNo: string;
+        buyerName: string;
+        styleNo: string;
+        poNo: string;
+        orderQty: number;
+        cutBalance: number;
+        dayTarget: number;
+        status: string;
+      }>>('/production/cutting-targets?limit=100')
+      .then((res) => {
+        if (res.data && res.data.length > 0) {
+          setAllocations(
+            res.data.map((r) => ({
+              tableNo: r.tableNo,
+              buyer: r.buyerName,
+              styleNo: r.styleNo,
+              poNo: r.poNo,
+              orderQty: r.orderQty,
+              cutBalance: r.cutBalance,
+              dayTarget: r.dayTarget,
+              status: r.status,
+            }))
+          );
+        }
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const handleAddAllocation = async (e: React.FormEvent) => {
     e.preventDefault();
     const newAllocation = {
       tableNo,
@@ -41,6 +73,17 @@ export default function CuttingTargetClient() {
     };
     setAllocations([...allocations, newAllocation]);
     setIsModalOpen(false);
+    await api
+      .post('/production/cutting-targets', {
+        tableNo,
+        buyerName: buyer,
+        styleNo,
+        poNo,
+        orderQty: Number(orderQty),
+        cutBalance: Number(cutBalance),
+        dayTarget: Number(dayTarget),
+      })
+      .catch(() => undefined);
   };
 
   return (

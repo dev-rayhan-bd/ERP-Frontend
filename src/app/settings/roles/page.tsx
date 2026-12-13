@@ -16,6 +16,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { INITIAL_ROLES, RoleDefinition } from '@/lib/rbac';
+import { api } from '@/lib/api-client';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MotionButton, MotionCard, AnimatedModal } from '@/components/MotionPrimitives';
 
@@ -84,31 +85,71 @@ export default function RolesManagementPage() {
   const [newRoleDesc, setNewRoleDesc] = useState('');
   const [saveSuccess, setSaveSuccess] = useState(false);
 
-  // Load custom roles from localStorage
+  // Load dynamic roles from backend API (with localStorage fallback)
   useEffect(() => {
-    const saved = localStorage.getItem('rg_custom_roles');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        setRoles(parsed);
-        setSelectedRole(parsed[0]);
-      } catch (e) {
-        console.error(e);
-      }
-    }
+    api
+      .get<Array<{
+        id: string;
+        code: string;
+        name: string;
+        description?: string;
+        color?: string;
+        permissions?: Array<{ routePath: string; canRead: boolean }>;
+      }>>('/settings/roles?limit=50')
+      .then((res) => {
+        if (res.data && res.data.length > 0) {
+          const mapped: RoleDefinition[] = res.data.map((r) => ({
+            id: r.id,
+            name: r.name,
+            code: r.code as RoleDefinition['code'],
+            description: r.description || '',
+            color: r.color || 'bg-indigo-500/10 text-indigo-600 border-indigo-200 dark:border-indigo-900',
+            allowedPaths:
+              r.code === 'SUPERADMIN'
+                ? ['*']
+                : (r.permissions || []).filter((p) => p.canRead).map((p) => p.routePath),
+          }));
+          setRoles(mapped);
+          setSelectedRole(mapped[0]);
+          localStorage.setItem('rg_custom_roles', JSON.stringify(mapped));
+        }
+      })
+      .catch(() => {
+        const saved = localStorage.getItem('rg_custom_roles');
+        if (saved) {
+          try {
+            const parsed = JSON.parse(saved);
+            setRoles(parsed);
+            setSelectedRole(parsed[0]);
+          } catch (e) {
+            console.error(e);
+          }
+        }
+      });
   }, []);
 
-  const handleTogglePath = (path: string) => {
+  const buildPermissionsPayload = (paths: string[]) =>
+    paths.map((routePath) => {
+      const mod = SYSTEM_MODULES.find((m) => m.path === routePath);
+      return {
+        moduleGroup: mod?.group || 'General',
+        moduleName: mod?.name || routePath,
+        routePath,
+        canRead: true,
+        canCreate: true,
+        canUpdate: true,
+        canDelete: false,
+        canApprove: false,
+      };
+    });
+
+  const handleTogglePath = async (path: string) => {
     if (selectedRole.code === 'SUPERADMIN') return; // Cannot alter Super Admin
 
     const currentPaths = selectedRole.allowedPaths;
-    let nextPaths: string[];
-
-    if (currentPaths.includes(path)) {
-      nextPaths = currentPaths.filter((p) => p !== path);
-    } else {
-      nextPaths = [...currentPaths, path];
-    }
+    const nextPaths = currentPaths.includes(path)
+      ? currentPaths.filter((p) => p !== path)
+      : [...currentPaths, path];
 
     const updatedRole = { ...selectedRole, allowedPaths: nextPaths };
     const updatedRoles = roles.map((r) => (r.id === selectedRole.id ? updatedRole : r));
@@ -118,17 +159,26 @@ export default function RolesManagementPage() {
     localStorage.setItem('rg_custom_roles', JSON.stringify(updatedRoles));
     setSaveSuccess(true);
     setTimeout(() => setSaveSuccess(false), 2000);
+
+    if (!selectedRole.id.startsWith('role-')) {
+      await api
+        .patch(`/settings/roles/${selectedRole.id}`, {
+          permissions: buildPermissionsPayload(nextPaths),
+        })
+        .catch(() => undefined);
+    }
   };
 
-  const handleCreateNewRole = (e: React.FormEvent) => {
+  const handleCreateNewRole = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newRoleName.trim() || !newRoleCode.trim()) return;
 
     const formattedCode = newRoleCode.trim().toUpperCase().replace(/[^A-Z0-9_]/g, '');
+    const tempId = `role-${Date.now()}`;
     const newRole: RoleDefinition = {
-      id: `role-${Date.now()}`,
+      id: tempId,
       name: newRoleName.trim(),
-      code: formattedCode as any,
+      code: formattedCode as RoleDefinition['code'],
       description: newRoleDesc.trim() || 'Custom factory operational role.',
       color: 'bg-indigo-500/10 text-indigo-600 border-indigo-200 dark:border-indigo-900',
       allowedPaths: ['/dashboard'],
@@ -143,9 +193,24 @@ export default function RolesManagementPage() {
     setNewRoleCode('');
     setNewRoleDesc('');
     setIsNewRoleModalOpen(false);
+
+    try {
+      const res = await api.post<{ id: string }>('/settings/roles', {
+        code: formattedCode,
+        name: newRole.name,
+        description: newRole.description,
+        color: newRole.color,
+        permissions: buildPermissionsPayload(['/dashboard']),
+      });
+      if (res.data?.id) {
+        const persisted = { ...newRole, id: res.data.id };
+        setRoles((prev) => prev.map((r) => (r.id === tempId ? persisted : r)));
+        setSelectedRole(persisted);
+      }
+    } catch {}
   };
 
-  const handleDeleteRole = (roleId: string) => {
+  const handleDeleteRole = async (roleId: string) => {
     if (['role-superadmin', 'role-merchandiser', 'role-planner', 'role-production'].includes(roleId)) {
       alert('System primary roles cannot be deleted.');
       return;
@@ -154,6 +219,9 @@ export default function RolesManagementPage() {
     setRoles(nextRoles);
     setSelectedRole(nextRoles[0]);
     localStorage.setItem('rg_custom_roles', JSON.stringify(nextRoles));
+    if (!roleId.startsWith('role-')) {
+      await api.delete(`/settings/roles/${roleId}`).catch(() => undefined);
+    }
   };
 
   return (

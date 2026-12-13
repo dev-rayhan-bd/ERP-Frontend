@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Ruler, Plus } from 'lucide-react';
+import { api } from '@/lib/api-client';
 
 export default function SizeLibraryPage() {
   const [sizes, setSizes] = useState([
@@ -19,13 +20,43 @@ export default function SizeLibraryPage() {
   const [sortingNo, setSortingNo] = useState(6);
   const [inseam, setInseam] = useState('Regular');
 
-  const handleAdd = (e: React.FormEvent) => {
+  useEffect(() => {
+    api
+      .get<Array<{
+        id: string;
+        buyerName: string;
+        sizeCode: string;
+        displayLabel: string;
+        sortOrder: number;
+        inseamOption: string;
+        isActive: boolean;
+      }>>('/merchandising/sizes?limit=100')
+      .then((res) => {
+        if (res.data && res.data.length > 0) {
+          setSizes(
+            res.data.map((s) => ({
+              id: s.id,
+              buyer: s.buyerName,
+              sizeName: s.sizeCode,
+              displayName: s.displayLabel,
+              sortingNo: s.sortOrder,
+              inseam: s.inseamOption,
+              status: s.isActive ? 'Active' : 'Inactive',
+            }))
+          );
+        }
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!sizeName.trim()) return;
+    const tempId = Date.now().toString();
     setSizes([
       ...sizes,
       {
-        id: Date.now().toString(),
+        id: tempId,
         buyer,
         sizeName,
         displayName: displayName || sizeName,
@@ -34,9 +65,25 @@ export default function SizeLibraryPage() {
         status: 'Active',
       },
     ]);
+    const payload = {
+      buyerName: buyer,
+      sizeCode: sizeName,
+      displayLabel: displayName || sizeName,
+      sortOrder: Number(sortingNo),
+      inseamOption: inseam,
+    };
     setSizeName('');
     setDisplayName('');
     setIsModalOpen(false);
+
+    await api
+      .post<{ id: string }>('/merchandising/sizes', payload)
+      .then((res) => {
+        if (res.data?.id) {
+          setSizes((prev) => prev.map((s) => (s.id === tempId ? { ...s, id: res.data.id } : s)));
+        }
+      })
+      .catch(() => undefined);
   };
 
   return (

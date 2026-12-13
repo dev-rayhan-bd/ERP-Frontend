@@ -58,8 +58,7 @@ export default function QualityInspectionPage() {
     setErrorMsg('');
     try {
       const res = await api.post<InspectionRow>('/quality/inspections', {
-        stage,
-        floorName: 'Floor-01',
+        qcStage: stage,
         lineNo,
         buyerName,
         styleNo,
