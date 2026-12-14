@@ -245,7 +245,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 
   const [authChecked, setAuthChecked] = useState(pathname === '/login');
   const [currentUser, setCurrentUser] = useState<ExtendedUserSession | null>(null);
-  const [customRoles, setCustomRoles] = useState<RoleDefinition[]>(INITIAL_ROLES);
+  const [customRoles, setCustomRoles] = useState<RoleDefinition[]>([]);
   const [roleMenuOpen, setRoleMenuOpen] = useState(false);
   const [switchingRole, setSwitchingRole] = useState(false);
 
@@ -356,10 +356,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   }, [pathname, router]);
 
   const allAvailableRoles = useMemo(() => {
-    const byCode = new Map<string, RoleDefinition>();
-    for (const r of INITIAL_ROLES) byCode.set(r.code, r);
-    for (const r of customRoles) byCode.set(r.code, r);
-    return Array.from(byCode.values());
+    return customRoles;
   }, [customRoles]);
 
   const filteredNavigation = useMemo(() => {
@@ -985,7 +982,11 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                   {isSuperAdminAccount ? (
                     <button
                       type="button"
-                      onClick={() => handleSwitchRole(INITIAL_ROLES[0])}
+                      onClick={() =>
+                        handleSwitchRole(
+                          customRoles.find((r) => r.code === 'SUPERADMIN') || INITIAL_ROLES[0]
+                        )
+                      }
                       className="rounded-lg bg-[#0b63f6] px-4 py-2 text-xs font-bold text-white shadow hover:bg-[#0952cc]"
                     >
                       Return to Super Admin Role

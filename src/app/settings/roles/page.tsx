@@ -15,10 +15,26 @@ import {
   AlertTriangle,
   Sparkles,
 } from 'lucide-react';
-import { INITIAL_ROLES, RoleDefinition } from '@/lib/rbac';
+import { RoleDefinition } from '@/lib/rbac';
 import { api } from '@/lib/api-client';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MotionButton, MotionCard, AnimatedModal } from '@/components/MotionPrimitives';
+
+interface DbRole extends RoleDefinition {
+  isSystem?: boolean;
+}
+
+interface UserAccount {
+  id: string;
+  username: string;
+  email: string;
+  name: string;
+  role: string;
+  roleName?: string;
+  factory: string;
+  isActive: boolean;
+  lastLoginAt?: string | null;
+}
 
 interface ModuleConfig {
   id: string;
@@ -77,16 +93,37 @@ const SYSTEM_MODULES: ModuleConfig[] = [
 ];
 
 export default function RolesManagementPage() {
-  const [roles, setRoles] = useState<RoleDefinition[]>(INITIAL_ROLES);
-  const [selectedRole, setSelectedRole] = useState<RoleDefinition>(INITIAL_ROLES[0]);
+  const [activeTab, setActiveTab] = useState<'roles' | 'users'>('roles');
+  const [roles, setRoles] = useState<DbRole[]>([]);
+  const [selectedRole, setSelectedRole] = useState<DbRole | null>(null);
+  const [rolesLoading, setRolesLoading] = useState(true);
   const [isNewRoleModalOpen, setIsNewRoleModalOpen] = useState(false);
   const [newRoleName, setNewRoleName] = useState('');
   const [newRoleCode, setNewRoleCode] = useState('');
   const [newRoleDesc, setNewRoleDesc] = useState('');
   const [saveSuccess, setSaveSuccess] = useState(false);
 
-  // Load dynamic roles from backend API (with localStorage fallback)
+  const [users, setUsers] = useState<UserAccount[]>([]);
+  const [isNewUserModalOpen, setIsNewUserModalOpen] = useState(false);
+  const [userName, setUserName] = useState('');
+  const [userUsername, setUserUsername] = useState('');
+  const [userEmail, setUserEmail] = useState('');
+  const [userPassword, setUserPassword] = useState('');
+  const [userRoleCode, setUserRoleCode] = useState('');
+  const [userFactory, setUserFactory] = useState('Regards Fashion Ltd.');
+  const [userError, setUserError] = useState('');
+  const [userSubmitting, setUserSubmitting] = useState(false);
+
+  const fetchUsers = () => {
+    api
+      .get<UserAccount[]>('/auth/users?limit=100')
+      .then((res) => setUsers(res.data || []))
+      .catch(() => {});
+  };
+
+  // Load ONLY real dynamic roles from backend database
   useEffect(() => {
+    setRolesLoading(true);
     api
       .get<Array<{
         id: string;
@@ -94,38 +131,33 @@ export default function RolesManagementPage() {
         name: string;
         description?: string;
         color?: string;
+        isSystem?: boolean;
         permissions?: Array<{ routePath: string; canRead: boolean }>;
       }>>('/settings/roles?limit=50')
       .then((res) => {
-        if (res.data && res.data.length > 0) {
-          const mapped: RoleDefinition[] = res.data.map((r) => ({
-            id: r.id,
-            name: r.name,
-            code: r.code as RoleDefinition['code'],
-            description: r.description || '',
-            color: r.color || 'bg-indigo-500/10 text-indigo-600 border-indigo-200 dark:border-indigo-900',
-            allowedPaths:
-              r.code === 'SUPERADMIN'
-                ? ['*']
-                : (r.permissions || []).filter((p) => p.canRead).map((p) => p.routePath),
-          }));
-          setRoles(mapped);
+        const mapped: DbRole[] = (res.data || []).map((r) => ({
+          id: r.id,
+          name: r.name,
+          code: r.code as RoleDefinition['code'],
+          description: r.description || '',
+          color: r.color || 'bg-indigo-500/10 text-indigo-600 border-indigo-200 dark:border-indigo-900',
+          isSystem: Boolean(r.isSystem),
+          allowedPaths:
+            r.code === 'SUPERADMIN'
+              ? ['*']
+              : (r.permissions || []).filter((p) => p.canRead).map((p) => p.routePath),
+        }));
+        setRoles(mapped);
+        if (mapped.length > 0) {
           setSelectedRole(mapped[0]);
-          localStorage.setItem('rg_custom_roles', JSON.stringify(mapped));
+          setUserRoleCode((prev) => prev || mapped[0].code);
         }
+        localStorage.setItem('rg_custom_roles', JSON.stringify(mapped));
       })
-      .catch(() => {
-        const saved = localStorage.getItem('rg_custom_roles');
-        if (saved) {
-          try {
-            const parsed = JSON.parse(saved);
-            setRoles(parsed);
-            setSelectedRole(parsed[0]);
-          } catch (e) {
-            console.error(e);
-          }
-        }
-      });
+      .catch(() => {})
+      .finally(() => setRolesLoading(false));
+
+    fetchUsers();
   }, []);
 
   const buildPermissionsPayload = (paths: string[]) =>
@@ -144,7 +176,7 @@ export default function RolesManagementPage() {
     });
 
   const handleTogglePath = async (path: string) => {
-    if (selectedRole.code === 'SUPERADMIN') return; // Cannot alter Super Admin
+    if (!selectedRole || selectedRole.code === 'SUPERADMIN') return; // Cannot alter Super Admin
 
     const currentPaths = selectedRole.allowedPaths;
     const nextPaths = currentPaths.includes(path)
@@ -210,18 +242,63 @@ export default function RolesManagementPage() {
     } catch {}
   };
 
-  const handleDeleteRole = async (roleId: string) => {
-    if (['role-superadmin', 'role-merchandiser', 'role-planner', 'role-production'].includes(roleId)) {
-      alert('System primary roles cannot be deleted.');
+  const handleDeleteRole = async (role: DbRole) => {
+    if (role.isSystem || role.code === 'SUPERADMIN') {
+      alert('System Super Admin role cannot be deleted.');
       return;
     }
-    const nextRoles = roles.filter((r) => r.id !== roleId);
+    const nextRoles = roles.filter((r) => r.id !== role.id);
     setRoles(nextRoles);
-    setSelectedRole(nextRoles[0]);
-    localStorage.setItem('rg_custom_roles', JSON.stringify(nextRoles));
-    if (!roleId.startsWith('role-')) {
-      await api.delete(`/settings/roles/${roleId}`).catch(() => undefined);
+    if (selectedRole?.id === role.id) {
+      setSelectedRole(nextRoles[0] || null);
     }
+    localStorage.setItem('rg_custom_roles', JSON.stringify(nextRoles));
+    if (!role.id.startsWith('role-')) {
+      await api.delete(`/settings/roles/${role.id}`).catch(() => undefined);
+    }
+  };
+
+  const handleCreateUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setUserError('');
+    setUserSubmitting(true);
+    try {
+      await api.post('/auth/users', {
+        name: userName.trim(),
+        username: userUsername.trim().toUpperCase(),
+        email: userEmail.trim().toLowerCase(),
+        password: userPassword,
+        role: userRoleCode,
+        factory: userFactory,
+      });
+      setIsNewUserModalOpen(false);
+      setUserName('');
+      setUserUsername('');
+      setUserEmail('');
+      setUserPassword('');
+      fetchUsers();
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 2000);
+    } catch (err) {
+      setUserError(err instanceof Error ? err.message : 'Failed to create user account');
+    } finally {
+      setUserSubmitting(false);
+    }
+  };
+
+  const handleUpdateUserRole = async (userId: string, nextRole: string) => {
+    await api.patch(`/auth/users/${userId}`, { role: nextRole }).catch(() => undefined);
+    fetchUsers();
+  };
+
+  const handleToggleUserActive = async (u: UserAccount) => {
+    await api.patch(`/auth/users/${u.id}`, { isActive: !u.isActive }).catch(() => undefined);
+    fetchUsers();
+  };
+
+  const handleDeleteUser = async (userId: string) => {
+    await api.delete(`/auth/users/${userId}`).catch(() => undefined);
+    fetchUsers();
   };
 
   return (
@@ -240,7 +317,7 @@ export default function RolesManagementPage() {
           </p>
         </div>
 
-        <div className="flex items-center space-x-3">
+        <div className="flex flex-wrap items-center gap-2">
           <AnimatePresence>
           {saveSuccess && (
             <motion.span
@@ -250,10 +327,40 @@ export default function RolesManagementPage() {
               className="flex items-center space-x-1 text-xs font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded dark:bg-emerald-950/50"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
-              <span>Permissions Synchronized</span>
+              <span>Synchronized</span>
             </motion.span>
           )}
           </AnimatePresence>
+          <div className="flex rounded-lg border border-slate-200 bg-white p-1 text-xs font-semibold dark:border-slate-800 dark:bg-slate-900">
+            <button
+              type="button"
+              onClick={() => setActiveTab('roles')}
+              className={`rounded-md px-3 py-1 transition ${
+                activeTab === 'roles' ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              Roles & Permissions ({roles.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('users')}
+              className={`rounded-md px-3 py-1 transition ${
+                activeTab === 'users' ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              User Login Accounts ({users.length})
+            </button>
+          </div>
+          <MotionButton
+            onClick={() => {
+              if (!userRoleCode && roles.length > 0) setUserRoleCode(roles[0].code);
+              setIsNewUserModalOpen(true);
+            }}
+            className="flex items-center space-x-1.5 rounded-lg border border-blue-600 bg-white px-3 py-2 text-xs font-semibold text-blue-600 shadow-sm hover:bg-blue-50 transition dark:bg-slate-900"
+          >
+            <Users className="h-4 w-4" />
+            <span>Create User Login</span>
+          </MotionButton>
           <MotionButton
             onClick={() => setIsNewRoleModalOpen(true)}
             className="flex items-center space-x-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 transition"
@@ -264,7 +371,89 @@ export default function RolesManagementPage() {
         </div>
       </div>
 
+      {activeTab === 'users' && (
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-x-auto">
+          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3 mb-4">
+            <div>
+              <h3 className="font-bold text-sm text-slate-900 dark:text-white">
+                System Login Accounts & Role Assignments
+              </h3>
+              <p className="text-xs text-slate-500">
+                Create email/password login accounts and assign any created role (e.g. HR, Merchandiser, QC).
+              </p>
+            </div>
+          </div>
+          <table className="w-full text-left text-xs">
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
+                <th className="py-2.5 px-3">Name</th>
+                <th className="py-2.5 px-3">Username</th>
+                <th className="py-2.5 px-3">Email (Login ID)</th>
+                <th className="py-2.5 px-3">Assigned Role</th>
+                <th className="py-2.5 px-3">Factory</th>
+                <th className="py-2.5 px-3 text-center">Status</th>
+                <th className="py-2.5 px-3 text-center">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {users.map((u) => (
+                <tr key={u.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
+                  <td className="py-2.5 px-3 font-semibold text-slate-900 dark:text-white">{u.name}</td>
+                  <td className="py-2.5 px-3 font-mono text-blue-600">{u.username}</td>
+                  <td className="py-2.5 px-3 font-mono text-slate-600 dark:text-slate-300">{u.email}</td>
+                  <td className="py-2.5 px-3">
+                    {u.role === 'SUPERADMIN' ? (
+                      <span className="rounded bg-red-100 px-2 py-0.5 font-mono text-[10px] font-bold text-red-700">
+                        SUPERADMIN
+                      </span>
+                    ) : (
+                      <select
+                        value={u.role}
+                        onChange={(e) => handleUpdateUserRole(u.id, e.target.value)}
+                        className="rounded border border-slate-300 bg-white px-2 py-1 text-xs font-mono dark:border-slate-700 dark:bg-slate-800"
+                      >
+                        {roles.map((r) => (
+                          <option key={r.id} value={r.code}>
+                            {r.code} ({r.name})
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </td>
+                  <td className="py-2.5 px-3 text-slate-500">{u.factory}</td>
+                  <td className="py-2.5 px-3 text-center">
+                    <button
+                      type="button"
+                      disabled={u.role === 'SUPERADMIN'}
+                      onClick={() => handleToggleUserActive(u)}
+                      className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                        u.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'
+                      }`}
+                    >
+                      {u.isActive ? 'Active' : 'Disabled'}
+                    </button>
+                  </td>
+                  <td className="py-2.5 px-3 text-center">
+                    {u.role !== 'SUPERADMIN' && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteUser(u.id)}
+                        className="text-slate-400 hover:text-red-600 p-1"
+                        title="Delete User"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
       {/* Main Grid: Left Roles List / Right Permission Matrix */}
+      {activeTab === 'roles' && (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column: Role Selection */}
         <div className="lg:col-span-4 space-y-3">
@@ -273,9 +462,17 @@ export default function RolesManagementPage() {
           </h2>
 
           <div className="space-y-2">
-            {roles.map((r) => {
-              const isSelected = selectedRole.id === r.id;
-              const isDefault = ['role-superadmin', 'role-merchandiser', 'role-planner', 'role-production'].includes(r.id);
+            {rolesLoading ? (
+              <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-400 dark:border-slate-800 dark:bg-slate-900">
+                Loading roles from database...
+              </div>
+            ) : roles.length === 0 ? (
+              <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-400 dark:border-slate-800 dark:bg-slate-900">
+                No roles found. Click Create New Role to add one.
+              </div>
+            ) : roles.map((r) => {
+              const isSelected = selectedRole?.id === r.id;
+              const isDefault = Boolean(r.isSystem || r.code === 'SUPERADMIN');
 
               return (
                 <motion.div
@@ -316,7 +513,7 @@ export default function RolesManagementPage() {
                       <MotionButton
                         onClick={(e) => {
                           e.stopPropagation();
-                          handleDeleteRole(r.id);
+                          handleDeleteRole(r);
                         }}
                         className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-red-500 transition"
                         title="Delete Role"
@@ -333,6 +530,7 @@ export default function RolesManagementPage() {
 
         {/* Right Column: Permission Matrix for Selected Role */}
         <div className="lg:col-span-8 space-y-4">
+          {selectedRole ? (
           <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
               <div>
@@ -402,8 +600,126 @@ export default function RolesManagementPage() {
               </table>
             </div>
           </div>
+          ) : (
+            <div className="rounded-xl border border-slate-200 bg-white p-6 text-xs text-slate-400 dark:border-slate-800 dark:bg-slate-900">
+              Select a role on the left to configure its module permissions.
+            </div>
+          )}
         </div>
       </div>
+      )}
+
+      {/* Modal: Create User Login Account */}
+      <AnimatedModal isOpen={isNewUserModalOpen} onClose={() => setIsNewUserModalOpen(false)} maxWidthClass="max-w-md">
+        <div className="w-full rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+            <div className="flex items-center space-x-2">
+              <Users className="h-5 w-5 text-blue-600" />
+              <h3 className="font-bold text-sm text-slate-900 dark:text-white">Create User Login Account</h3>
+            </div>
+            <MotionButton
+              onClick={() => setIsNewUserModalOpen(false)}
+              className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+            >
+              ✕
+            </MotionButton>
+          </div>
+          <form onSubmit={handleCreateUser} className="mt-4 space-y-3 text-xs">
+            {userError && (
+              <div className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+                {userError}
+              </div>
+            )}
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300">Full Name</label>
+              <input
+                type="text"
+                required
+                placeholder="e.g. Ayesha Siddika"
+                value={userName}
+                onChange={(e) => setUserName(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300">Username</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. HR_AYESHA"
+                  value={userUsername}
+                  onChange={(e) => setUserUsername(e.target.value.toUpperCase())}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono uppercase dark:border-slate-700 dark:bg-slate-800"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300">Assign Role</label>
+                <select
+                  required
+                  value={userRoleCode}
+                  onChange={(e) => setUserRoleCode(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono dark:border-slate-700 dark:bg-slate-800"
+                >
+                  {roles.map((r) => (
+                    <option key={r.id} value={r.code}>
+                      {r.code} - {r.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300">Login Email</label>
+              <input
+                type="email"
+                required
+                placeholder="e.g. hr@regardsfashion.com"
+                value={userEmail}
+                onChange={(e) => setUserEmail(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300">Password (min 8 chars)</label>
+              <input
+                type="password"
+                required
+                minLength={8}
+                placeholder="Strong password"
+                value={userPassword}
+                onChange={(e) => setUserPassword(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300">Factory Unit</label>
+              <input
+                type="text"
+                value={userFactory}
+                onChange={(e) => setUserFactory(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
+              />
+            </div>
+            <div className="flex justify-end space-x-2 pt-2">
+              <MotionButton
+                type="button"
+                onClick={() => setIsNewUserModalOpen(false)}
+                className="rounded-lg border border-slate-300 px-4 py-2 font-semibold text-slate-700"
+              >
+                Cancel
+              </MotionButton>
+              <MotionButton
+                type="submit"
+                disabled={userSubmitting}
+                className="rounded-lg bg-blue-600 px-4 py-2 font-bold text-white shadow hover:bg-blue-700 disabled:opacity-60"
+              >
+                {userSubmitting ? 'Creating...' : 'Create User'}
+              </MotionButton>
+            </div>
+          </form>
+        </div>
+      </AnimatedModal>
 
       {/* Modal: Create New Role */}
       <AnimatedModal isOpen={isNewRoleModalOpen} onClose={() => setIsNewRoleModalOpen(false)} maxWidthClass="max-w-md">
