@@ -117,7 +117,7 @@ export async function apiRequest<T = unknown>(
       });
     } else if (!skipAuthRedirect && typeof window !== 'undefined' && window.location.pathname !== '/login') {
       clearAuthSession();
-      window.location.href = '/login';
+      window.location.replace('/login');
     }
   }
 
