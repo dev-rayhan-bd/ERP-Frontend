@@ -1,15 +1,32 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Printer, FileSpreadsheet } from 'lucide-react';
+import { api } from '@/lib/api-client';
 import {
   downloadGarmentsExcel,
   printGarmentsReport,
   type GarmentsReportConfig,
 } from '@/lib/erp-export';
 
+interface HrReportStats {
+  totalEmployees: number;
+  totalAttendanceLogs: number;
+  pendingLeaves: number;
+  absentCount: number;
+  lateCount: number;
+}
+
 export default function HrReportsPage() {
   const [activeReport, setActiveReport] = useState<'recruitment' | 'discipline' | 'attendance-summary'>('recruitment');
+  const [reportStats, setReportStats] = useState<HrReportStats | null>(null);
+
+  useEffect(() => {
+    api
+      .get<HrReportStats>('/payroll/reports')
+      .then((res) => setReportStats(res.data))
+      .catch(() => {});
+  }, []);
 
   const recruitmentDocs = [
     { id: '1', title: 'Employee ID Card (4-in-1 Sheet)', category: 'Biometrics' },
@@ -53,6 +70,12 @@ export default function HrReportsPage() {
       kpis: [
         { label: 'TOTAL STATUTORY FORMS:', value: 16, tone: 'cyan' },
         { label: 'Selected for Print', value: chosen.length, tone: 'green' },
+        ...(reportStats
+          ? [
+              { label: 'Active Employees:', value: reportStats.totalEmployees, tone: 'cyan' as const },
+              { label: 'Pending Leaves:', value: reportStats.pendingLeaves, tone: 'yellow' as const },
+            ]
+          : []),
       ],
       columns: [
         { header: 'FORM NO', align: 'center' },

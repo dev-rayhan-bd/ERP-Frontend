@@ -1,33 +1,26 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Calendar, Plus, Clock, Briefcase, CheckCircle2 } from 'lucide-react';
+import { api } from '@/lib/api-client';
+
+interface TourEntryItem {
+  id: string;
+  empCode: string;
+  empName: string;
+  type: string;
+  date: string;
+  timeSlot: string;
+  destination: string;
+  reason: string;
+  status: string;
+}
 
 export default function ManualTourEntryPage() {
-  const [tours, setTours] = useState([
-    {
-      id: '1',
-      empCode: 'EMP-00101',
-      empName: 'Md. Nazrul Islam',
-      type: 'Factory Outside Duty',
-      date: '25-Nov-2026',
-      timeSlot: '11:00 AM - 03:00 PM',
-      destination: 'Fabric Dyeing Mill (Narayanganj)',
-      reason: 'Urgent lab dip inspection and shade approval',
-      status: 'Approved',
-    },
-    {
-      id: '2',
-      empCode: 'EMP-00109',
-      empName: 'Sohanur Rahman',
-      type: 'Short Leave (Personal)',
-      date: '27-Nov-2026',
-      timeSlot: '02:00 PM - 04:00 PM',
-      destination: 'Local Clinic',
-      reason: 'Medical checkup prescription',
-      status: 'Pending',
-    },
-  ]);
+  const [tours, setTours] = useState<TourEntryItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [empCode, setEmpCode] = useState('EMP-00101');
@@ -37,21 +30,45 @@ export default function ManualTourEntryPage() {
   const [destination, setDestination] = useState('');
   const [reason, setReason] = useState('');
 
-  const handleAdd = (e: React.FormEvent) => {
+  const fetchTours = async () => {
+    setIsLoading(true);
+    setErrorMsg(null);
+    try {
+      const res = await api.get<TourEntryItem[]>('/payroll/tour-entries?limit=100');
+      setTours(res.data || []);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to load movement passes');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchTours();
+  }, []);
+
+  const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
-    const newRecord = {
-      id: Date.now().toString(),
-      empCode,
-      empName: 'Md. Nazrul Islam',
-      type,
-      date,
-      timeSlot,
-      destination,
-      reason,
-      status: 'Pending',
-    };
-    setTours([newRecord, ...tours]);
-    setIsModalOpen(false);
+    setIsSubmitting(true);
+    setErrorMsg(null);
+    try {
+      await api.post<TourEntryItem>('/payroll/tour-entries', {
+        empCode,
+        type,
+        date,
+        timeSlot,
+        destination,
+        reason,
+      });
+      setIsModalOpen(false);
+      setDestination('');
+      setReason('');
+      await fetchTours();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to submit movement pass');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -79,6 +96,11 @@ export default function ManualTourEntryPage() {
       </div>
 
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-x-auto">
+        {errorMsg && (
+          <div className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+            {errorMsg}
+          </div>
+        )}
         <table className="w-full text-left text-xs">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 font-semibold text-slate-700 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
@@ -93,7 +115,20 @@ export default function ManualTourEntryPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-            {tours.map((t, idx) => (
+            {isLoading ? (
+              <tr>
+                <td colSpan={8} className="py-6 text-center text-slate-400">
+                  Loading movement passes...
+                </td>
+              </tr>
+            ) : tours.length === 0 ? (
+              <tr>
+                <td colSpan={8} className="py-6 text-center text-slate-400">
+                  No movement passes found.
+                </td>
+              </tr>
+            ) : (
+              tours.map((t, idx) => (
               <tr key={t.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
                 <td className="py-2.5 px-3 font-mono text-slate-400">{idx + 1}</td>
                 <td className="py-2.5 px-3 font-mono font-bold text-blue-600 dark:text-blue-400">{t.empCode}</td>
@@ -116,7 +151,8 @@ export default function ManualTourEntryPage() {
                   </span>
                 </td>
               </tr>
-            ))}
+            ))
+            )}
           </tbody>
         </table>
       </div>
@@ -196,8 +232,8 @@ export default function ManualTourEntryPage() {
                 <button type="button" onClick={() => setIsModalOpen(false)} className="rounded border px-3 py-1.5">
                   Cancel
                 </button>
-                <button type="submit" className="rounded bg-blue-600 px-3 py-1.5 font-bold text-white">
-                  Issue Pass
+                <button type="submit" disabled={isSubmitting} className="rounded bg-blue-600 px-3 py-1.5 font-bold text-white disabled:opacity-60">
+                  {isSubmitting ? 'Saving...' : 'Issue Pass'}
                 </button>
               </div>
             </form>

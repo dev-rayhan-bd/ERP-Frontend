@@ -1,16 +1,47 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Sliders, Clock, Calculator, Building, Banknote, Award } from 'lucide-react';
+import { api } from '@/lib/api-client';
+
+interface ShiftRow {
+  name: string;
+  inTime: string;
+  outTime: string;
+  grace: string;
+  lunch: string;
+  workHours: number;
+}
+
+interface BankRow {
+  unit: string;
+  bankName: string;
+  branch: string;
+  routingNo: string;
+  accountNo: string;
+}
 
 export default function PayrollMasterConfigPage() {
   const [activeTab, setActiveTab] = useState<'shift' | 'earn-leave' | 'bonus' | 'bank'>('shift');
 
-  const shifts = [
+  const [shifts, setShifts] = useState<ShiftRow[]>([
     { name: 'General 8H', inTime: '08:00 AM', outTime: '05:00 PM', grace: '15m', lunch: '01:00 PM - 02:00 PM', workHours: 8.0 },
     { name: 'Overtime 10H', inTime: '08:00 AM', outTime: '07:00 PM', grace: '15m', lunch: '01:00 PM - 02:00 PM', workHours: 10.0 },
     { name: 'Night 12H', inTime: '08:00 PM', outTime: '08:00 AM', grace: '10m', lunch: '12:00 AM - 01:00 AM', workHours: 12.0 },
-  ];
+  ]);
+  const [bankMappings, setBankMappings] = useState<BankRow[]>([
+    { unit: 'Regards Fashion Ltd.', bankName: 'Dutch-Bangla Bank Ltd. (DBBL)', branch: 'Gazipur Corporate Branch', routingNo: '090261724', accountNo: '115-120-0044819' },
+  ]);
+
+  useEffect(() => {
+    api
+      .get<{ shifts?: ShiftRow[]; unitBankMappings?: BankRow[] }>('/payroll/master-config')
+      .then((res) => {
+        if (res.data?.shifts?.length) setShifts(res.data.shifts);
+        if (res.data?.unitBankMappings?.length) setBankMappings(res.data.unitBankMappings);
+      })
+      .catch(() => {});
+  }, []);
 
   return (
     <div className="space-y-6">
@@ -152,13 +183,15 @@ export default function PayrollMasterConfigPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              <tr>
-                <td className="py-2.5 px-3 font-bold">Regards Fashion Ltd.</td>
-                <td className="py-2.5 px-3">Dutch-Bangla Bank Ltd. (DBBL)</td>
-                <td className="py-2.5 px-3">Gazipur Corporate Branch</td>
-                <td className="py-2.5 px-3 font-mono font-bold text-blue-600">115-120-0044819</td>
-                <td className="py-2.5 px-3">Corporate Payroll BEFTN</td>
-              </tr>
+              {bankMappings.map((b) => (
+                <tr key={b.accountNo}>
+                  <td className="py-2.5 px-3 font-bold">{b.unit}</td>
+                  <td className="py-2.5 px-3">{b.bankName}</td>
+                  <td className="py-2.5 px-3">{b.branch} ({b.routingNo})</td>
+                  <td className="py-2.5 px-3 font-mono font-bold text-blue-600">{b.accountNo}</td>
+                  <td className="py-2.5 px-3">Corporate Payroll BEFTN</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>

@@ -1,25 +1,48 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Plus, X, Split } from 'lucide-react';
+import { api } from '@/lib/api-client';
+
+interface SetBreakdownRow {
+  id?: string;
+  parentStyle: string;
+  buyer: string;
+  componentStyle: string;
+  componentColor: string;
+  ratio: number;
+}
 
 export default function SetBreakdownClient() {
-  const [sets, setSets] = useState([
-    {
-      parentStyle: 'SET-PJ-2026',
-      buyer: 'AURORA TEXTILES',
-      componentStyle: 'SET-PJ-TOP',
-      componentColor: 'STRIPED NAVY',
-      ratio: 1,
-    },
-    {
-      parentStyle: 'SET-PJ-2026',
-      buyer: 'AURORA TEXTILES',
-      componentStyle: 'SET-PJ-BOTTOM',
-      componentColor: 'SOLID NAVY',
-      ratio: 1,
-    },
-  ]);
+  const [sets, setSets] = useState<SetBreakdownRow[]>([]);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const fetchBreakdowns = () => {
+    api
+      .get<Array<{
+        id: string;
+        componentStyleNo: string;
+        componentColor?: string | null;
+        componentRatio: number;
+        parentStyle?: { styleNo: string; buyer?: { name: string } };
+      }>>('/merchandising/set-breakdowns')
+      .then((res) => {
+        const mapped: SetBreakdownRow[] = (res.data || []).map((r) => ({
+          id: r.id,
+          parentStyle: r.parentStyle?.styleNo || '-',
+          buyer: r.parentStyle?.buyer?.name || '-',
+          componentStyle: r.componentStyleNo,
+          componentColor: r.componentColor || '-',
+          ratio: r.componentRatio,
+        }));
+        setSets(mapped);
+      })
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    fetchBreakdowns();
+  }, []);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [parentStyle, setParentStyle] = useState('SET-TRACK-01');
@@ -28,17 +51,21 @@ export default function SetBreakdownClient() {
   const [componentColor, setComponentColor] = useState('BLACK');
   const [ratio, setRatio] = useState(1);
 
-  const handleAddSet = (e: React.FormEvent) => {
+  const handleAddSet = async (e: React.FormEvent) => {
     e.preventDefault();
-    const newComponent = {
-      parentStyle,
-      buyer,
-      componentStyle,
-      componentColor,
-      ratio: Number(ratio),
-    };
-    setSets([...sets, newComponent]);
-    setIsModalOpen(false);
+    setErrorMsg('');
+    try {
+      await api.post('/merchandising/set-breakdowns', {
+        parentStyleNo: parentStyle,
+        componentStyleNo: componentStyle,
+        componentColor,
+        componentRatio: Number(ratio),
+      });
+      setIsModalOpen(false);
+      fetchBreakdowns();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to save set breakdown');
+    }
   };
 
   return (
@@ -60,6 +87,11 @@ export default function SetBreakdownClient() {
       </div>
 
       <div className="rounded-xl border border-slate-200 bg-white shadow-sm p-6 space-y-4">
+        {errorMsg && (
+          <div className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+            {errorMsg}
+          </div>
+        )}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50 font-semibold text-slate-600">

@@ -1,21 +1,68 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { UploadCloud, Image as ImageIcon, CheckCircle2, FileCheck, FolderUp, AlertCircle } from 'lucide-react';
+import { api } from '@/lib/api-client';
+
+interface UploadedMediaRow {
+  id: string;
+  filename: string;
+  empCode: string;
+  size: string;
+  url: string;
+  status: string;
+}
 
 export default function BulkUploadVaultPage() {
   const [activeType, setActiveType] = useState<'photo' | 'nominee' | 'signature' | 'thumb'>('photo');
   const [dragOver, setDragOver] = useState(false);
-  const [uploadedCount, setUploadedCount] = useState(0);
+  const [isUploading, setIsUploading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [uploadedRows, setUploadedRows] = useState<UploadedMediaRow[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const mockUploaded = [
-    { filename: 'EMP-00101.jpg', empName: 'Md. Nazrul Islam', size: '124 KB', status: 'Matched & Replaced' },
-    { filename: 'EMP-00102.jpg', empName: 'Md. Al-Amin', size: '110 KB', status: 'Matched & Replaced' },
-    { filename: 'EMP-00105.jpg', empName: 'Nasima Akter', size: '145 KB', status: 'Matched & Replaced' },
-  ];
+  const handleFilesUpload = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    setIsUploading(true);
+    setErrorMsg(null);
+    const results: UploadedMediaRow[] = [];
 
-  const handleSimulateUpload = () => {
-    setUploadedCount(mockUploaded.length);
+    for (const file of Array.from(fileList)) {
+      if (!file.type.startsWith('image/')) continue;
+      const baseName = file.name.replace(/\.[^/.]+$/, '').trim().toUpperCase();
+      const empCode = baseName || 'EMP-00101';
+      try {
+        const res = await api.uploadMultipart<{ id: string; empCode: string; url: string }>(
+          '/payroll/employees/media',
+          file,
+          { empCode, mediaType: activeType }
+        );
+        results.push({
+          id: res.data.id,
+          filename: file.name,
+          empCode: res.data.empCode,
+          size: `${Math.max(1, Math.round(file.size / 1024))} KB`,
+          url: res.data.url,
+          status: 'Uploaded & Linked',
+        });
+      } catch (err) {
+        results.push({
+          id: `${file.name}-${Date.now()}`,
+          filename: file.name,
+          empCode,
+          size: `${Math.max(1, Math.round(file.size / 1024))} KB`,
+          url: '',
+          status: err instanceof Error ? `Failed: ${err.message}` : 'Upload Failed',
+        });
+      }
+    }
+
+    if (results.length === 0) {
+      setErrorMsg('Please select valid image files (e.g., EMP-00101.jpg or EMP-00101.png).');
+    } else {
+      setUploadedRows((prev) => [...results, ...prev]);
+    }
+    setIsUploading(false);
   };
 
   return (
@@ -80,7 +127,7 @@ export default function BulkUploadVaultPage() {
         onDrop={(e) => {
           e.preventDefault();
           setDragOver(false);
-          handleSimulateUpload();
+          handleFilesUpload(e.dataTransfer.files);
         }}
         className={`flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-10 text-center transition ${
           dragOver
@@ -98,37 +145,53 @@ export default function BulkUploadVaultPage() {
           Supports subfolders. Naming rule: Filename must equal Employee Code (e.g., <code>EMP-00101.jpg</code> or <code>EMP-00101.png</code>).
         </p>
 
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => handleFilesUpload(e.target.files)}
+        />
         <button
-          onClick={handleSimulateUpload}
-          className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow hover:bg-blue-700"
+          type="button"
+          disabled={isUploading}
+          onClick={() => fileInputRef.current?.click()}
+          className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow hover:bg-blue-700 disabled:opacity-60"
         >
-          Select Folder or Files
+          {isUploading ? 'Uploading Media...' : 'Select Folder or Files'}
         </button>
       </div>
 
+      {errorMsg && (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-700">
+          {errorMsg}
+        </div>
+      )}
+
       {/* Uploaded Results Table */}
-      {uploadedCount > 0 && (
+      {uploadedRows.length > 0 && (
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 space-y-3">
           <div className="flex items-center justify-between border-b pb-2">
             <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
               <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-              <span>Successfully Batch-Processed ({uploadedCount} items)</span>
+              <span>Successfully Batch-Processed ({uploadedRows.length} items)</span>
             </h4>
           </div>
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-slate-100 text-slate-500">
                 <th className="py-2">Filename</th>
-                <th className="py-2">Matched Employee</th>
+                <th className="py-2">Matched Employee Code</th>
                 <th className="py-2">File Size</th>
                 <th className="py-2 text-center">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {mockUploaded.map((m, idx) => (
-                <tr key={idx}>
+              {uploadedRows.map((m, idx) => (
+                <tr key={`${m.id}-${idx}`}>
                   <td className="py-2 font-mono font-bold text-blue-600">{m.filename}</td>
-                  <td className="py-2 font-semibold text-slate-800 dark:text-slate-100">{m.empName}</td>
+                  <td className="py-2 font-semibold text-slate-800 dark:text-slate-100">{m.empCode}</td>
                   <td className="py-2 text-slate-500">{m.size}</td>
                   <td className="py-2 text-center text-emerald-600 font-bold">{m.status}</td>
                 </tr>

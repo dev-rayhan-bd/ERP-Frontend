@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Plus, X, Shirt } from 'lucide-react';
 import { MotionButton, MotionCard, MotionTableRow, AnimatedModal } from '@/components/MotionPrimitives';
+import { api } from '@/lib/api-client';
 
 export default function SewingTargetClient() {
   const [lines, setLines] = useState([
@@ -43,6 +44,38 @@ export default function SewingTargetClient() {
   const calculatedHourlyTarget = Math.round((operators * 60 * (targetEffi / 100)) / smv);
   const calculatedDayTarget = calculatedHourlyTarget * 8;
 
+  useEffect(() => {
+    api
+      .get<Array<{
+        line?: { lineNumber: string };
+        purchaseOrder?: { style?: { styleNo: string; smv?: number } };
+        operatorsCount: number;
+        helpersCount: number;
+        ironMenCount: number;
+        targetEfficiencyPct: number;
+        hourlyTarget: number;
+        totalDailyTarget: number;
+      }>>('/production/sewing-targets?limit=50')
+      .then((res) => {
+        if (res.data && res.data.length > 0) {
+          setLines(
+            res.data.map((t) => ({
+              lineNo: t.line?.lineNumber || 'Line-01',
+              styleNo: t.purchaseOrder?.style?.styleNo || '-',
+              smv: Number(t.purchaseOrder?.style?.smv || 5.0),
+              operators: t.operatorsCount,
+              helpers: t.helpersCount,
+              ironMen: t.ironMenCount,
+              targetEffi: t.targetEfficiencyPct,
+              hourlyTarget: t.hourlyTarget,
+              dayTarget: t.totalDailyTarget,
+            }))
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const handleAddLineTarget = (e: React.FormEvent) => {
     e.preventDefault();
     const newLine = {
@@ -58,6 +91,18 @@ export default function SewingTargetClient() {
     };
     setLines([...lines, newLine]);
     setIsModalOpen(false);
+    api
+      .post('/production/sewing-targets', {
+        lineNumber: lineNo,
+        styleNo,
+        operatorsCount: Number(operators),
+        helpersCount: Number(helpers),
+        ironMenCount: Number(ironMen),
+        targetEfficiencyPct: Number(targetEffi),
+        hourlyTarget: calculatedHourlyTarget,
+        totalDailyTarget: calculatedDayTarget,
+      })
+      .catch(() => {});
   };
 
   return (

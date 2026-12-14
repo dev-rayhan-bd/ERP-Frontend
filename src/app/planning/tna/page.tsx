@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
+import { api } from '@/lib/api-client';
 import {
   Calendar,
   Plus,
@@ -30,6 +31,52 @@ export default function TnaDashboardPage() {
   const [buyer, setBuyer] = useState('');
   const [style, setStyle] = useState('');
   const [myJobOnly, setMyJobOnly] = useState(false);
+  const [liveMilestones, setLiveMilestones] = useState<typeof jobMilestones | null>(null);
+
+  useEffect(() => {
+    api
+      .get<Array<{
+        id: string;
+        jobNo: string;
+        poNo: string;
+        styleNo: string;
+        buyerName: string;
+        factory: string;
+        orderQty: number;
+        taskName: string;
+        planDate: string;
+        actualDate?: string | null;
+        status: string;
+        remarks?: string | null;
+      }>>('/planning/tna?limit=100')
+      .then((res) => {
+        if (res.data && res.data.length > 0) {
+          setLiveMilestones(
+            res.data.map((t, i) => ({
+              sl: i + 1,
+              comment: t.remarks || t.status,
+              delMonth: 'Dec-2026',
+              shipDate: t.planDate?.slice(0, 10) || '-',
+              factory: t.factory || 'Regards Fashion Ltd.',
+              buyer: t.buyerName,
+              jobNo: t.jobNo,
+              poNo: t.poNo,
+              styleNo: t.styleNo,
+              orderQty: t.orderQty,
+              taskName: t.taskName,
+              planDate: t.planDate?.slice(0, 10) || '-',
+              d2g: 0,
+              askingDt: t.actualDate ? t.actualDate.slice(0, 10) : '-',
+              cf: 'OK',
+              notes: t.remarks || '-',
+              changedBy: 'PLANNER',
+              status: t.status,
+            }))
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const jobMilestones = [
     {
@@ -161,14 +208,15 @@ export default function TnaDashboardPage() {
   ];
 
   const filteredJobs = useMemo(() => {
-    return jobMilestones.filter((j) => {
+    const source = liveMilestones ?? jobMilestones;
+    return source.filter((j) => {
       if (factory && j.factory !== factory) return false;
       if (buyer && j.buyer !== buyer) return false;
       if (style && j.styleNo !== style) return false;
       if (myJobOnly && j.changedBy !== 'SUPERADMIN') return false;
       return true;
     });
-  }, [factory, buyer, style, myJobOnly]);
+  }, [liveMilestones, factory, buyer, style, myJobOnly]);
 
   const handleClear = () => {
     setOpmFrom('');

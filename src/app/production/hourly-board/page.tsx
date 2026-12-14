@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Tv, Printer, FileSpreadsheet, Play, AlertCircle, RefreshCw, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { api } from '@/lib/api-client';
 import {
   downloadGarmentsExcel,
   printGarmentsReport,
@@ -69,6 +70,41 @@ export default function HourlyBoardPage() {
       ],
     },
   ]);
+
+  useEffect(() => {
+    api
+      .get<Array<{
+        line?: { lineNumber: string };
+        purchaseOrder?: { buyer?: { name: string }; style?: { styleNo: string; smv?: number } };
+        operatorsCount: number;
+        helpersCount: number;
+        hourlyTarget: number;
+        totalDailyTarget: number;
+        hourlyOutputs?: Array<{ hourSlot: number; actualOutput: number }>;
+      }>>('/production/sewing-targets?limit=20')
+      .then((res) => {
+        if (res.data && res.data.length > 0) {
+          setLines(
+            res.data.map((t) => ({
+              lineNo: t.line?.lineNumber || 'Line-01',
+              styleNo: t.purchaseOrder?.style?.styleNo || '-',
+              buyer: t.purchaseOrder?.buyer?.name || '-',
+              smv: Number(t.purchaseOrder?.style?.smv || 5.0),
+              operators: t.operatorsCount,
+              helpers: t.helpersCount,
+              hourlyTarget: t.hourlyTarget,
+              dayTarget: t.totalDailyTarget,
+              slots: (t.hourlyOutputs || []).map((h) => ({
+                hour: `Hour ${h.hourSlot}`,
+                target: t.hourlyTarget,
+                actual: h.actualOutput,
+              })),
+            }))
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   return (
     <div className="space-y-6">

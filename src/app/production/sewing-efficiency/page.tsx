@@ -1,6 +1,36 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
 import { BarChart3, TrendingUp, Clock } from 'lucide-react';
+import { api } from '@/lib/api-client';
+
+interface EfficiencyRow {
+  id: string;
+  line: string;
+  avgSmv: number;
+  manpower: string;
+  targetQty: number;
+  actualOutput: number;
+  availMin: number;
+  earnMin: number;
+  lostMin: number;
+  targetEffiPct: number;
+  achievedEffiPct: number;
+  cmEarned: number;
+}
 
 export default function SewingEfficiencyReportPage() {
+  const [rows, setRows] = useState<EfficiencyRow[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    api
+      .get<EfficiencyRow[]>('/production/efficiency')
+      .then((res) => setRows(res.data || []))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
@@ -31,32 +61,41 @@ export default function SewingEfficiencyReportPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              <tr className="hover:bg-slate-50/50">
-                <td className="py-2.5 px-3 font-mono font-bold text-blue-600">Line-01</td>
-                <td className="py-2.5 px-3 font-bold">6.50 min</td>
-                <td className="py-2.5 px-3 text-center">34 (28+6)</td>
-                <td className="py-2.5 px-3 text-right">1,400</td>
-                <td className="py-2.5 px-3 text-right font-bold text-slate-900 dark:text-white">1,365</td>
-                <td className="py-2.5 px-3 text-right">16,320</td>
-                <td className="py-2.5 px-3 text-right font-semibold">8,872</td>
-                <td className="py-2.5 px-3 text-right text-red-500">7,448</td>
-                <td className="py-2.5 px-3 text-center">68.0%</td>
-                <td className="py-2.5 px-3 text-center font-black text-emerald-600 text-sm">66.7%</td>
-                <td className="py-2.5 px-3 text-right font-black text-emerald-600">$1,160.25</td>
-              </tr>
-              <tr className="hover:bg-slate-50/50">
-                <td className="py-2.5 px-3 font-mono font-bold text-blue-600">Line-02</td>
-                <td className="py-2.5 px-3 font-bold">5.20 min</td>
-                <td className="py-2.5 px-3 text-center">30 (26+4)</td>
-                <td className="py-2.5 px-3 text-right">1,680</td>
-                <td className="py-2.5 px-3 text-right font-bold text-slate-900 dark:text-white">1,690</td>
-                <td className="py-2.5 px-3 text-right">14,400</td>
-                <td className="py-2.5 px-3 text-right font-semibold">8,788</td>
-                <td className="py-2.5 px-3 text-right text-red-500">5,612</td>
-                <td className="py-2.5 px-3 text-center">70.0%</td>
-                <td className="py-2.5 px-3 text-center font-black text-emerald-600 text-sm">70.4%</td>
-                <td className="py-2.5 px-3 text-right font-black text-emerald-600">$1,352.00</td>
-              </tr>
+              {loading ? (
+                <tr>
+                  <td colSpan={11} className="py-6 text-center text-slate-400">
+                    Computing line efficiency...
+                  </td>
+                </tr>
+              ) : rows.length === 0 ? (
+                <tr>
+                  <td colSpan={11} className="py-6 text-center text-slate-400">
+                    No sewing targets recorded yet.
+                  </td>
+                </tr>
+              ) : (
+                rows.map((r) => (
+                  <tr key={r.id} className="hover:bg-slate-50/50">
+                    <td className="py-2.5 px-3 font-mono font-bold text-blue-600">{r.line}</td>
+                    <td className="py-2.5 px-3 font-bold">{r.avgSmv.toFixed(2)} min</td>
+                    <td className="py-2.5 px-3 text-center">{r.manpower}</td>
+                    <td className="py-2.5 px-3 text-right">{r.targetQty.toLocaleString()}</td>
+                    <td className="py-2.5 px-3 text-right font-bold text-slate-900 dark:text-white">
+                      {r.actualOutput.toLocaleString()}
+                    </td>
+                    <td className="py-2.5 px-3 text-right">{r.availMin.toLocaleString()}</td>
+                    <td className="py-2.5 px-3 text-right font-semibold">{r.earnMin.toLocaleString()}</td>
+                    <td className="py-2.5 px-3 text-right text-red-500">{r.lostMin.toLocaleString()}</td>
+                    <td className="py-2.5 px-3 text-center">{r.targetEffiPct.toFixed(1)}%</td>
+                    <td className="py-2.5 px-3 text-center font-black text-emerald-600 text-sm">
+                      {r.achievedEffiPct.toFixed(1)}%
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-black text-emerald-600">
+                      ${r.cmEarned.toLocaleString()}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

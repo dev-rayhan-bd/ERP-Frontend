@@ -15,6 +15,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import Link from 'next/link';
+import { api } from '@/lib/api-client';
 import {
   downloadGarmentsExcel,
   printGarmentsReport,
@@ -35,7 +36,7 @@ export default function HourlyFinishingTvBoardPage() {
     return () => clearInterval(interval);
   }, []);
 
-  const linesData = [
+  const [linesData, setLinesData] = useState([
     {
       line: 'Finishing Line-01',
       buyer: 'AURORA TEXTILES',
@@ -76,7 +77,49 @@ export default function HourlyFinishingTvBoardPage() {
       performancePct: 98.6,
       efficiencyPct: 88.2,
     },
-  ];
+  ]);
+
+  useEffect(() => {
+    api
+      .get<Array<{
+        lineName: string;
+        totalTarget: number;
+        hourlyTarget: number;
+        hourlyOutputs?: Array<{ packQty: number }>;
+      }>>('/production/finishing-targets?limit=20')
+      .then((res) => {
+        if (res.data && res.data.length > 0) {
+          setLinesData(
+            res.data.map((t) => {
+              const hours = (t.hourlyOutputs || []).map((h) => h.packQty);
+              const actualPacked = hours.reduce((a, b) => a + b, 0);
+              const perf = t.totalTarget > 0 ? Number(((actualPacked / t.totalTarget) * 100).toFixed(1)) : 0;
+              return {
+                line: t.lineName,
+                buyer: 'REGARDS BUYER',
+                style: 'ACTIVE-STYLE',
+                poNo: 'PO-ACTIVE',
+                itemType: 'Garments',
+                smv: 3.0,
+                qualityCount: 2,
+                ironCount: 4,
+                suckerCount: 2,
+                polyCount: 4,
+                packingCount: 4,
+                targetHour: t.hourlyTarget,
+                totalTarget: t.totalTarget,
+                hours: hours.length > 0 ? hours : [0, 0, 0, 0, 0, 0, 0, 0],
+                actualPacked,
+                rejections: 0,
+                performancePct: perf,
+                efficiencyPct: perf,
+              };
+            })
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const totalHourlyPacked = [363, 377, 378, 376, 355, 374, 388, 369];
   const totalTargetSum = linesData.reduce((acc, l) => acc + l.totalTarget, 0);

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Users,
   Search,
@@ -11,52 +11,65 @@ import {
   Scissors,
   ArrowRight,
 } from 'lucide-react';
+import { api } from '@/lib/api-client';
+
+interface GmtHrmEmployee {
+  id: string;
+  empCode: string;
+  empName: string;
+  hrDesignation: string;
+  hrDepartment: string;
+  hrGrade: string;
+  salary: number;
+  assignedFloor: string;
+  assignedLine: string;
+  isContractual: boolean;
+  skillLevel: string;
+  status: string;
+}
 
 export default function GmtHrmBridgePage() {
-  const [employees, setEmployees] = useState([
-    {
-      id: '1',
-      empCode: 'EMP-00102',
-      empName: 'Md. Al-Amin',
-      hrDesignation: 'Senior Sewing Operator',
-      hrDepartment: 'Sewing',
-      hrGrade: 'Grade-4',
-      salary: 16500,
-      assignedFloor: 'Floor-01',
-      assignedLine: 'Line-01',
-      isContractual: false,
-      skillLevel: 'A-Grade (Overlock)',
-      status: 'Active on Line',
-    },
-    {
-      id: '2',
-      empCode: 'EMP-00105',
-      empName: 'Nasima Akter',
-      hrDesignation: 'Finishing Quality Inspector',
-      hrDepartment: 'Finishing',
-      hrGrade: 'Grade-3',
-      salary: 18000,
-      assignedFloor: 'Floor-01',
-      assignedLine: 'Finishing Line-01',
-      isContractual: false,
-      skillLevel: 'Quality A-Grade',
-      status: 'Active on Line',
-    },
-    {
-      id: '3',
-      empCode: 'EMP-00109',
-      empName: 'Sohanur Rahman',
-      hrDesignation: 'Iron Operator',
-      hrDepartment: 'Finishing',
-      hrGrade: 'Grade-5',
-      salary: 14500,
-      assignedFloor: 'Floor-02',
-      assignedLine: 'Finishing Line-02',
-      isContractual: true,
-      skillLevel: 'Steam Iron',
-      status: 'Active on Line',
-    },
-  ]);
+  const [employees, setEmployees] = useState<GmtHrmEmployee[]>([]);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const fetchRoster = () => {
+    api
+      .get<Array<{
+        id: string;
+        empCode: string;
+        empName: string;
+        designation: string;
+        floorName: string;
+        lineNo: string;
+        operationSkill: string;
+        employmentType: string;
+        grossSalary: number;
+        status: string;
+      }>>('/production/gmt-hrm?limit=100')
+      .then((res) => {
+        setEmployees(
+          (res.data || []).map((r) => ({
+            id: r.id,
+            empCode: r.empCode,
+            empName: r.empName,
+            hrDesignation: r.designation,
+            hrDepartment: r.lineNo.includes('Finishing') ? 'Finishing' : 'Sewing',
+            hrGrade: 'Grade-4',
+            salary: Number(r.grossSalary || 0),
+            assignedFloor: r.floorName,
+            assignedLine: r.lineNo,
+            isContractual: r.employmentType === 'Contractual',
+            skillLevel: r.operationSkill,
+            status: r.status,
+          }))
+        );
+      })
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    fetchRoster();
+  }, []);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [empCode, setEmpCode] = useState('EMP-00114');
@@ -66,24 +79,26 @@ export default function GmtHrmBridgePage() {
   const [skillLevel, setSkillLevel] = useState('Flatlock Operator');
   const [isContractual, setIsContractual] = useState(false);
 
-  const handleAssign = (e: React.FormEvent) => {
+  const handleAssign = async (e: React.FormEvent) => {
     e.preventDefault();
-    const newRecord = {
-      id: Date.now().toString(),
-      empCode,
-      empName,
-      hrDesignation: skillLevel,
-      hrDepartment: 'Sewing',
-      hrGrade: 'Grade-4',
-      salary: 16000,
-      assignedFloor,
-      assignedLine,
-      isContractual,
-      skillLevel,
-      status: 'Active on Line',
-    };
-    setEmployees([...employees, newRecord]);
-    setIsModalOpen(false);
+    setErrorMsg('');
+    try {
+      await api.post('/production/gmt-hrm', {
+        empCode,
+        empName,
+        designation: skillLevel,
+        floorName: assignedFloor,
+        lineNo: assignedLine,
+        operationSkill: skillLevel,
+        employmentType: isContractual ? 'Contractual' : 'Permanent',
+        grossSalary: 16000,
+        status: 'Active on Line',
+      });
+      setIsModalOpen(false);
+      fetchRoster();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to assign employee');
+    }
   };
 
   return (
