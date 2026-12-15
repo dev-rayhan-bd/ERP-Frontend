@@ -45,6 +45,7 @@ interface ModuleConfig {
 }
 
 const SYSTEM_MODULES: ModuleConfig[] = [
+  { id: 'dashboard', name: 'Management Dashboard', group: 'Management', path: '/dashboard', description: 'Executive KPIs, capacity & FOB analytics' },
   { id: 'buyers', name: 'Buyer Master Setup', group: 'Merchandising', path: '/merchandising/buyers', description: 'Buyer accounts, commission terms, brands' },
   { id: 'styles', name: 'Style Master & BOM', group: 'Merchandising', path: '/merchandising/styles', description: 'Garment specs, fabric BOM, trim consumption' },
   { id: 'breakdown', name: 'Set Breakdown', group: 'Merchandising', path: '/merchandising/set-breakdown', description: 'Pack ratio, item components, carton packs' },
@@ -213,7 +214,7 @@ export default function RolesManagementPage() {
       code: formattedCode as RoleDefinition['code'],
       description: newRoleDesc.trim() || 'Custom factory operational role.',
       color: 'bg-indigo-500/10 text-indigo-600 border-indigo-200 dark:border-indigo-900',
-      allowedPaths: ['/dashboard'],
+      allowedPaths: [],
     };
 
     const nextRoles = [...roles, newRole];
@@ -232,7 +233,7 @@ export default function RolesManagementPage() {
         name: newRole.name,
         description: newRole.description,
         color: newRole.color,
-        permissions: buildPermissionsPayload(['/dashboard']),
+        permissions: [],
       });
       if (res.data?.id) {
         const persisted = { ...newRole, id: res.data.id };
