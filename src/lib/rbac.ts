@@ -192,7 +192,7 @@ export const PRESET_USERS: Record<string, UserSession> = {
 
 export function isPathAllowedForRole(path: string, roleCode: AppRole, customRoles?: RoleDefinition[]): boolean {
   if (roleCode === 'SUPERADMIN') return true;
-  if (path === '/dashboard' || path === '/login' || path === '/settings/automations') return true;
+  if (path === '/login') return true;
 
   const roles = customRoles || INITIAL_ROLES;
   const role = roles.find((r) => r.code === roleCode);

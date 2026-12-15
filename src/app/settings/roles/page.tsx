@@ -47,6 +47,10 @@ interface ModuleConfig {
 const SYSTEM_MODULES: ModuleConfig[] = [
   { id: 'dashboard', name: 'Management Dashboard', group: 'Management', path: '/dashboard', description: 'Executive KPIs, capacity & FOB analytics' },
   { id: 'buyers', name: 'Buyer Master Setup', group: 'Merchandising', path: '/merchandising/buyers', description: 'Buyer accounts, commission terms, brands' },
+  { id: 'buyer-brands', name: 'Buyer Brands', group: 'Merchandising', path: '/merchandising/buyer-brands', description: 'Sub-brands and label hierarchy per buyer' },
+  { id: 'buying-agents', name: 'Buying Agents', group: 'Merchandising', path: '/merchandising/buying-agents', description: 'Commission agents and sourcing offices' },
+  { id: 'seasons', name: 'Seasons Master', group: 'Merchandising', path: '/merchandising/seasons', description: 'SS/AW buyer seasonal calendars' },
+  { id: 'sizes', name: 'Size Library', group: 'Merchandising', path: '/merchandising/sizes', description: 'Buyer-wise garment size scales' },
   { id: 'styles', name: 'Style Master & BOM', group: 'Merchandising', path: '/merchandising/styles', description: 'Garment specs, fabric BOM, trim consumption' },
   { id: 'breakdown', name: 'Set Breakdown', group: 'Merchandising', path: '/merchandising/set-breakdown', description: 'Pack ratio, item components, carton packs' },
   { id: 'pos', name: 'Purchase Order Entry', group: 'Merchandising', path: '/merchandising/purchase-orders', description: 'Order booking, PO pricing, delivery deadlines' },
@@ -57,9 +61,11 @@ const SYSTEM_MODULES: ModuleConfig[] = [
   { id: 'cutting', name: 'Daily Cutting Target', group: 'Production', path: '/production/cutting-target', description: 'Spreading table allocation, cut target vs actual' },
   { id: 'sewing', name: 'Daily Sewing Target', group: 'Production', path: '/production/sewing-target', description: 'Line allocation, operator targets, SMV balance' },
   { id: 'hourly', name: 'Hourly TV Display Board', group: 'Production', path: '/production/hourly-board', description: 'Real-time floor monitor for factory floor screens' },
+  { id: 'hourly-finishing', name: 'Hourly Finishing TV Board', group: 'Production', path: '/production/hourly-finishing-board', description: 'Real-time finishing & packing floor display' },
   { id: 'finishing', name: 'Finishing & Packing', group: 'Production', path: '/production/finishing-target', description: 'Ironing, folding, polying, carton packaging' },
   { id: 'efficiency', name: 'Sewing Efficiency Report', group: 'Production', path: '/production/sewing-efficiency', description: 'DHU percentage, line efficiency tracking' },
   { id: 'pipelinestatus', name: 'Factory Pipeline Status', group: 'Production', path: '/production/factory-status', description: 'Complete 7-stage WIP monitoring overview' },
+  { id: 'gmt-hrm', name: 'GMT Production HRM Bridge', group: 'Production', path: '/production/gmt-hrm', description: 'Floor operator & line assignment roster' },
 
   { id: 'tna', name: 'TNA Job Schedule', group: 'Planning', path: '/planning/tna', description: 'Time & Action milestones, lead time management' },
   { id: 'missing', name: 'Missing Actual Dates', group: 'Planning', path: '/planning/missing-dates', description: 'Critical bottlenecks and overdue floor events' },
@@ -68,6 +74,7 @@ const SYSTEM_MODULES: ModuleConfig[] = [
   { id: 'limits', name: 'Cutting Limit Set', group: 'Settings', path: '/settings/cutting-limit', description: 'Factory excess cutting allowance formulas' },
   { id: 'parts', name: 'Garment Anatomical Parts', group: 'Settings', path: '/settings/garment-parts', description: '11 factory body & trim anatomical panels' },
   { id: 'roles', name: 'Roles & Security Matrix', group: 'Settings', path: '/settings/roles', description: 'Super Admin permission provisioning' },
+  { id: 'approval-groups', name: 'Approval Workflow Groups', group: 'Settings', path: '/settings/approval-groups', description: 'Multi-level document signoff hierarchies' },
   { id: 'automations', name: 'AI Automation & Audit', group: 'Settings', path: '/settings/automations', description: 'Watchdog scan alerts & audit trail' },
 
   { id: 'fabric-store', name: 'Fabric & Yarn Inventory', group: 'Fabric & Store', path: '/inventory/fabric-store', description: 'Grey & finished fabric lots, GSM & rack stock' },
@@ -88,6 +95,16 @@ const SYSTEM_MODULES: ModuleConfig[] = [
 
   { id: 'hr-overview', name: 'HR Control Center', group: 'HR & Payroll', path: '/hr/overview', description: 'Workforce headcount, attendance & manpower gaps' },
   { id: 'hr-salary', name: 'Monthly Salary Sheet & Payslips', group: 'HR & Payroll', path: '/payroll/salary-sheet', description: 'BD Labor Law wage breakdown, 2x OT & voucher disbursement' },
+  { id: 'hr-budget', name: 'Manpower Lock Budget', group: 'HR & Payroll', path: '/payroll/manpower-budget', description: 'Department & line manpower budget caps' },
+  { id: 'hr-req', name: 'Manpower Requisition', group: 'HR & Payroll', path: '/payroll/manpower-requisition', description: 'Worker & staff recruitment requisitions' },
+  { id: 'hr-attendance', name: 'Attendance Details & Bulk Import', group: 'HR & Payroll', path: '/payroll/attendance-details', description: 'Daily biometric timecard & Excel/CSV bulk import' },
+  { id: 'hr-tour', name: 'Manual Attendance & Tour', group: 'HR & Payroll', path: '/payroll/tour-entry', description: 'Outside duty & movement slip entries' },
+  { id: 'hr-employees', name: 'Employee Information Entry', group: 'HR & Payroll', path: '/payroll/employees', description: 'Employee master directory & salary profiles' },
+  { id: 'hr-media', name: 'Bulk Biometric & Image Upload', group: 'HR & Payroll', path: '/payroll/bulk-upload', description: 'Batch employee photo, nominee & biometric vault' },
+  { id: 'hr-leave-app', name: 'Leave Application', group: 'HR & Payroll', path: '/payroll/leave-application', description: 'CL, SL & Earned Leave request submission' },
+  { id: 'hr-leave-approve', name: 'Leave Approval Console', group: 'HR & Payroll', path: '/payroll/leave-approval', description: 'Multi-level HR leave approval workflow' },
+  { id: 'hr-masters', name: 'HR Reference Masters', group: 'HR & Payroll', path: '/payroll/master-config', description: 'Factory shifts, EL formulas, bonus & bank mapping' },
+  { id: 'hr-reports', name: 'HR & Recruitment Reports', group: 'HR & Payroll', path: '/payroll/reports', description: 'Onboarding packet, warning letters & HR analytics' },
 
   { id: 'comp-machines', name: 'Machine Maintenance Registry', group: 'Compliance', path: '/compliance/machines', description: 'Floor sewing/cutting machine preventive maintenance' },
   { id: 'comp-audits', name: 'Buyer Audit & Safety Compliance', group: 'Compliance', path: '/compliance/audits', description: 'BSCI, WRAP, RSC & fire/structural safety audits' },

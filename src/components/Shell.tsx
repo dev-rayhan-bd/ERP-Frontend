@@ -385,6 +385,21 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     }).filter(Boolean) as NavGroup[];
   }, [currentUser?.role, customRoles]);
 
+  const firstAllowedRoute = useMemo(() => {
+    return filteredNavigation
+      .flatMap((g) => (g.href ? [{ name: g.name, href: g.href }] : getAllLeaves(g)))
+      .find((l) => l.href !== pathname);
+  }, [filteredNavigation, pathname]);
+
+  useEffect(() => {
+    if (!authChecked || !currentUser || pathname === '/login') return;
+    if (customRoles.length === 0 && currentUser.role !== 'SUPERADMIN') return;
+    const allowed = isPathAllowedForRole(pathname, currentUser.role, customRoles);
+    if (!allowed && pathname === '/dashboard' && firstAllowedRoute) {
+      router.replace(firstAllowedRoute.href);
+    }
+  }, [authChecked, currentUser, customRoles, pathname, firstAllowedRoute, router]);
+
   const searchableMenus = useMemo(() => {
     const all: NavLeaf[] = [];
     for (const grp of filteredNavigation) {
@@ -464,6 +479,16 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   };
 
   const isCurrentPathAuthorized = isPathAllowedForRole(pathname, currentUser.role, customRoles);
+  if (!isCurrentPathAuthorized && pathname === '/dashboard' && firstAllowedRoute) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-white dark:bg-black">
+        <div className="flex flex-col items-center gap-3 text-slate-500">
+          <Loader2 className="h-7 w-7 animate-spin text-[#0b63f6]" />
+          <span className="text-xs font-semibold tracking-wide">Opening {firstAllowedRoute.name}...</span>
+        </div>
+      </div>
+    );
+  }
   const companies = ['REGARDS FASHION LTD.', 'REGARD GARMENTS LTD.', 'ABLOOM DESIGN LTD.'];
 
   return (
@@ -972,13 +997,21 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                   Your current role <span className="font-bold text-[#0f172a] dark:text-slate-200 font-mono">[{currentUser.role}]</span> ({currentUser.roleName}) does not have permission to access the route <code className="bg-slate-100 px-1 py-0.5 rounded text-[11px] dark:bg-slate-800">{pathname}</code>.
                 </p>
                 <div className="mt-5 flex items-center space-x-3">
-                  <Link
-                    href="/dashboard"
-                    onClick={() => handleNavClick('/dashboard')}
-                    className="rounded-lg border border-[#cbd5e1] bg-white px-3.5 py-2 text-xs font-semibold text-[#334155] shadow-2xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                  >
-                    Return to Dashboard
-                  </Link>
+                  {(() => {
+                    const firstAllowed = filteredNavigation
+                      .flatMap((g) => (g.href ? [{ name: g.name, href: g.href }] : getAllLeaves(g)))
+                      .find((l) => l.href !== pathname);
+                    if (!firstAllowed) return null;
+                    return (
+                      <Link
+                        href={firstAllowed.href}
+                        onClick={() => handleNavClick(firstAllowed.href)}
+                        className="rounded-lg border border-[#cbd5e1] bg-white px-3.5 py-2 text-xs font-semibold text-[#334155] shadow-2xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      >
+                        Go to {firstAllowed.name}
+                      </Link>
+                    );
+                  })()}
                   {isSuperAdminAccount ? (
                     <button
                       type="button"
