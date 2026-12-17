@@ -44,10 +44,29 @@ export default function FabricStorePage() {
   const [reorderLevelKg, setReorderLevelKg] = useState(300);
   const [rackLocation, setRackLocation] = useState('Fin-Rack-A2');
 
+  const mapFabricLot = (raw: any): FabricItem => ({
+    id: raw.id,
+    itemCode: raw.itemCode,
+    buyerName: raw.buyerName,
+    styleNo: raw.styleNo,
+    fabricType: raw.fabricType,
+    yarnCount: raw.yarnCount,
+    colorName: raw.color ?? raw.colorName ?? '',
+    lotNo: raw.dyeLotNo ?? raw.lotNo ?? '',
+    gsm: Number(raw.gsm ?? 0),
+    receivedKg: Number(raw.receivedKg ?? 0),
+    issuedKg: Number(raw.issuedKg ?? 0),
+    balanceKg: Number(raw.balanceKg ?? (Number(raw.receivedKg ?? 0) - Number(raw.issuedKg ?? 0))),
+    reorderLevelKg: Number(raw.reorderKg ?? raw.reorderLevelKg ?? 100),
+    rackLocation: raw.rackLocation ?? '',
+    status: raw.status ?? 'In Stock',
+  });
+
   useEffect(() => {
     api
-      .get<FabricItem[]>('/inventory/fabrics')
-      .then((res) => setItems(res.data || []))
+      .get<any[]>('/inventory/fabric-lots')
+      .then((res) => setItems((res.data || []).map(mapFabricLot)))
+      .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
 
@@ -55,21 +74,21 @@ export default function FabricStorePage() {
     e.preventDefault();
     setErrorMsg('');
     try {
-      const res = await api.post<FabricItem>('/inventory/fabrics', {
+      const res = await api.post<any>('/inventory/fabric-lots', {
         itemCode,
         buyerName,
         styleNo,
         fabricType,
         yarnCount,
-        colorName,
-        lotNo,
+        color: colorName,
+        dyeLotNo: lotNo,
         gsm: Number(gsm),
         receivedKg: Number(receivedKg),
-        reorderLevelKg: Number(reorderLevelKg),
+        reorderKg: Number(reorderLevelKg),
         rackLocation,
       });
       if (res.data) {
-        setItems((prev) => [res.data, ...prev]);
+        setItems((prev) => [mapFabricLot(res.data), ...prev]);
         setIsModalOpen(false);
         setItemCode('');
         setLotNo('');
@@ -84,12 +103,12 @@ export default function FabricStorePage() {
     if (!adjustTarget || deltaKg <= 0) return;
     setErrorMsg('');
     try {
-      const res = await api.patch<FabricItem>(`/inventory/fabrics/${adjustTarget.item.id}`, {
-        deltaReceive: adjustTarget.mode === 'receive' ? Number(deltaKg) : 0,
-        deltaIssue: adjustTarget.mode === 'issue' ? Number(deltaKg) : 0,
+      const res = await api.post<any>(`/inventory/fabric-lots/${adjustTarget.item.id}/issue`, {
+        quantity: Number(deltaKg),
       });
       if (res.data) {
-        setItems((prev) => prev.map((it) => (it.id === res.data.id ? res.data : it)));
+        const mapped = mapFabricLot(res.data);
+        setItems((prev) => prev.map((it) => (it.id === mapped.id ? mapped : it)));
         setAdjustTarget(null);
       }
     } catch (err) {

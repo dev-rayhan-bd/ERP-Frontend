@@ -439,7 +439,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   };
 
   const isCurrentPathAuthorized = isPathAllowedForRole(pathname, currentUser.role, customRoles);
-  const companies = ['REGARDS FASHION LTD.', 'REGARD GARMENTS LTD.', 'ABLOOM DESIGN LTD.'];
+  const companies = ['REGARDS FASHION LTD.', 'REGARD GARMENTS LTD.', 'REGARDS TEXTILE LTD.'];
 
   return (
     <MotionConfig reducedMotion="user">

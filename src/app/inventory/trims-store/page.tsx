@@ -40,10 +40,27 @@ export default function TrimsStorePage() {
   const [reorderQty, setReorderQty] = useState(500);
   const [binLocation, setBinLocation] = useState('Trims-Bin-08');
 
+  const mapTrimsSku = (raw: any): TrimsItem => ({
+    id: raw.id,
+    itemCode: raw.skuCode ?? raw.itemCode ?? '',
+    itemName: raw.description ?? raw.itemName ?? '',
+    category: raw.category ?? 'Sewing Trims',
+    buyerName: raw.buyerName ?? '',
+    poNo: raw.poNo ?? '',
+    uom: raw.uom ?? 'Pcs',
+    receivedQty: Number(raw.receivedQty ?? 0),
+    issuedQty: Number(raw.issuedQty ?? 0),
+    balanceQty: Number(raw.balanceQty ?? (Number(raw.receivedQty ?? 0) - Number(raw.issuedQty ?? 0))),
+    reorderQty: Number(raw.reorderLevel ?? raw.reorderQty ?? 100),
+    binLocation: raw.binLocation ?? '',
+    status: raw.status ?? 'In Stock',
+  });
+
   useEffect(() => {
     api
-      .get<TrimsItem[]>('/inventory/trims')
-      .then((res) => setItems(res.data || []))
+      .get<any[]>('/inventory/trims-skus')
+      .then((res) => setItems((res.data || []).map(mapTrimsSku)))
+      .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
 
@@ -51,19 +68,19 @@ export default function TrimsStorePage() {
     e.preventDefault();
     setErrorMsg('');
     try {
-      const res = await api.post<TrimsItem>('/inventory/trims', {
-        itemCode,
-        itemName,
+      const res = await api.post<any>('/inventory/trims-skus', {
+        skuCode: itemCode,
+        description: itemName,
         category,
         buyerName,
         poNo,
         uom,
         receivedQty: Number(receivedQty),
-        reorderQty: Number(reorderQty),
+        reorderLevel: Number(reorderQty),
         binLocation,
       });
       if (res.data) {
-        setItems((prev) => [res.data, ...prev]);
+        setItems((prev) => [mapTrimsSku(res.data), ...prev]);
         setIsModalOpen(false);
         setItemCode('');
         setItemName('');
@@ -78,12 +95,12 @@ export default function TrimsStorePage() {
     if (!adjustTarget || deltaQty <= 0) return;
     setErrorMsg('');
     try {
-      const res = await api.patch<TrimsItem>(`/inventory/trims/${adjustTarget.item.id}`, {
-        deltaReceive: adjustTarget.mode === 'receive' ? Number(deltaQty) : 0,
-        deltaIssue: adjustTarget.mode === 'issue' ? Number(deltaQty) : 0,
+      const res = await api.post<any>(`/inventory/trims-skus/${adjustTarget.item.id}/issue`, {
+        quantity: Number(deltaQty),
       });
       if (res.data) {
-        setItems((prev) => prev.map((it) => (it.id === res.data.id ? res.data : it)));
+        const mapped = mapTrimsSku(res.data);
+        setItems((prev) => prev.map((it) => (it.id === mapped.id ? mapped : it)));
         setAdjustTarget(null);
       }
     } catch (err) {
