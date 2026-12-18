@@ -261,10 +261,10 @@ const WHEEL_MODULES: WheelModule[] = [
 ];
 
 const HEX_CLIP_PATH = 'polygon(25% 4%, 75% 4%, 98% 50%, 75% 96%, 25% 96%, 2% 50%)';
-const HEX_W = 104;
-const HEX_H = 90;
-const HEX_X_STEP = 84;
-const HEX_Y_STEP = 96;
+const HEX_W = 110;
+const HEX_H = 96;
+const HEX_X_STEP = 90;
+const HEX_Y_STEP = 102;
 
 interface LoginResponseData {
   requiresOtp?: boolean;
@@ -371,55 +371,61 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-2 bg-white text-[#0f172a]">
+    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_430px] xl:grid-cols-[minmax(0,1fr)_460px] bg-white text-[#0f172a]">
       {/* Left Hero Panel: Dark Navy 16-Module Hexagonal Honeycomb */}
-      <div className="relative hidden lg:flex flex-col items-center justify-between overflow-hidden bg-[#060d1f] p-7 text-white">
+      <div className="relative hidden lg:flex flex-col items-center justify-between overflow-hidden bg-[#060d1f] px-8 py-7 xl:px-12 text-white">
         {/* Subtle Ambient Background Glow */}
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(56,189,248,0.14)_0%,rgba(10,21,48,0.45)_45%,rgba(6,13,31,0)_78%)]" />
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_62%_48%,rgba(56,189,248,0.16)_0%,rgba(10,21,48,0.45)_45%,rgba(6,13,31,0)_78%)]" />
 
-        {/* Top Headline & Category Legend */}
-        <div className="relative z-10 w-full max-w-[500px]">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <h2 className="text-2xl font-black tracking-tight text-white">
-              16 modules.{' '}
-              <span className="text-sky-400">One source of truth.</span>
+        <div className="h-1" />
+
+        {/* Horizontal Hero Composition matching Reference Image 2 */}
+        <div className="relative z-10 flex w-full max-w-[960px] flex-1 items-center justify-between gap-4 xl:gap-8">
+          {/* Left Column: Headline + Vertical 4-Category Legend */}
+          <div className="w-[245px] xl:w-[295px] shrink-0">
+            <h2 className="text-[28px] xl:text-[36px] font-black leading-[1.1] tracking-tight text-white">
+              16 modules.
+              <span className="mt-1 block text-[#38bdf8]">One source of truth.</span>
             </h2>
-          </div>
-          <p className="mt-1 text-xs text-slate-400">
-            From merchandising to shipment, every department works from the same live data.
-          </p>
+            <p className="mt-3.5 text-xs xl:text-[13px] leading-relaxed text-slate-400">
+              From merchandising to shipment, every department works from the same live data.
+            </p>
 
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {CATEGORIES.map((cat) => {
-              const isSelected = activeCategory === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onMouseEnter={() => setActiveCategory(cat.id)}
-                  onMouseLeave={() => setActiveCategory(null)}
-                  onClick={() => setActiveCategory((prev) => (prev === cat.id ? null : cat.id))}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-all ${
-                    isSelected
-                      ? 'border-white/40 bg-white/10 text-white shadow-sm'
-                      : 'border-white/10 bg-[#0b152c]/80 text-slate-300 hover:border-white/25 hover:text-white'
-                  }`}
-                >
-                  <span
-                    className="h-2.5 w-2.5 rotate-45 rounded-[2px]"
-                    style={{ backgroundColor: cat.dotColor }}
-                  />
-                  <span>{cat.label}</span>
-                  <span className="text-[10px] font-bold text-slate-400">{cat.count}</span>
-                </button>
-              );
-            })}
+            <div className="mt-6 space-y-2.5">
+              {CATEGORIES.map((cat) => {
+                const isSelected = activeCategory === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onMouseEnter={() => setActiveCategory(cat.id)}
+                    onMouseLeave={() => setActiveCategory(null)}
+                    onClick={() => setActiveCategory((prev) => (prev === cat.id ? null : cat.id))}
+                    className={`flex w-full max-w-[235px] items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs xl:text-[13px] font-medium transition-all ${
+                      isSelected
+                        ? 'bg-white/10 text-white ring-1 ring-white/25'
+                        : 'text-slate-200 hover:bg-white/5 hover:text-white'
+                    }`}
+                  >
+                    <span className="flex items-center gap-3">
+                      <span
+                        className="h-3 w-3 rotate-45 rounded-[2px]"
+                        style={{ backgroundColor: cat.dotColor }}
+                      />
+                      <span>{cat.label}</span>
+                    </span>
+                    <span className="text-xs font-semibold tabular-nums text-slate-400">
+                      {cat.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
 
-        {/* Animated 16-Module Hexagonal Honeycomb */}
-        <div className="relative z-10 my-2 flex h-[450px] w-full max-w-[500px] items-center justify-center">
-          <div className="relative h-[450px] w-[460px] scale-[0.94] xl:scale-100">
+          {/* Right Column: Large Animated 16-Module Hexagonal Honeycomb */}
+          <div className="relative flex flex-1 items-center justify-center">
+            <div className="relative h-[480px] w-[490px] origin-center scale-[0.92] xl:scale-[1.02] 2xl:scale-110">
             {/* Ghost top & bottom decorative hexagons matching reference */}
             {[
               { col: 0, row: -2 },
@@ -571,11 +577,12 @@ export default function LoginPage() {
                 </AnimatePresence>
               </div>
             </motion.div>
+            </div>
           </div>
         </div>
 
         {/* Bottom Glassmorphic Info Banner (updates dynamically on hexagon hover) */}
-        <div className="relative z-10 w-full max-w-[465px] min-h-[78px] rounded-xl border border-slate-700/60 bg-[#0b152c]/85 px-5 py-3 shadow-xl backdrop-blur-md transition-colors">
+        <div className="relative z-10 w-full max-w-[560px] min-h-[72px] rounded-xl border border-slate-700/60 bg-[#0b152c]/85 px-5 py-3 shadow-xl backdrop-blur-md transition-colors">
           <AnimatePresence mode="wait">
             {hoveredModule ? (
               <motion.div
@@ -640,7 +647,7 @@ export default function LoginPage() {
       </div>
 
       {/* Right Sign-In Panel (Crisp White) */}
-      <div className="flex min-h-screen flex-col justify-between bg-white px-6 py-6 sm:px-12 lg:px-16">
+      <div className="flex min-h-screen flex-col justify-between bg-white px-6 py-6 sm:px-10 lg:px-8">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-1.5">
