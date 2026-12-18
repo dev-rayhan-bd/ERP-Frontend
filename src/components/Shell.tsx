@@ -243,7 +243,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     'Leave Management': true,
   });
 
-  const isPublicRoute = pathname === '/' || pathname === '/login';
+  const isPublicRoute = pathname === '/login';
   const [authChecked, setAuthChecked] = useState(isPublicRoute);
   const [currentUser, setCurrentUser] = useState<ExtendedUserSession | null>(null);
   const [customRoles, setCustomRoles] = useState<RoleDefinition[]>(INITIAL_ROLES);

@@ -33,111 +33,238 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { MotionButton, ERP_EASE } from '@/components/MotionPrimitives';
 import { api, ApiClientError, setAuthSession } from '@/lib/api-client';
 
+type CategoryId = 'plan' | 'source' | 'produce' | 'business';
+
+interface CategoryMeta {
+  id: CategoryId;
+  label: string;
+  count: number;
+  dotColor: string;
+  stroke: string;
+  glow: string;
+  badgeBg: string;
+}
+
+const CATEGORIES: CategoryMeta[] = [
+  {
+    id: 'plan',
+    label: 'Plan & sell',
+    count: 3,
+    dotColor: '#8b5cf6',
+    stroke: '#8b5cf6',
+    glow: 'rgba(139, 92, 246, 0.55)',
+    badgeBg: 'rgba(139, 92, 246, 0.14)',
+  },
+  {
+    id: 'source',
+    label: 'Source & move',
+    count: 4,
+    dotColor: '#38bdf8',
+    stroke: '#0ea5e9',
+    glow: 'rgba(14, 165, 233, 0.55)',
+    badgeBg: 'rgba(14, 165, 233, 0.14)',
+  },
+  {
+    id: 'produce',
+    label: 'Produce',
+    count: 5,
+    dotColor: '#10b981',
+    stroke: '#10b981',
+    glow: 'rgba(16, 185, 129, 0.55)',
+    badgeBg: 'rgba(16, 185, 129, 0.14)',
+  },
+  {
+    id: 'business',
+    label: 'Run the business',
+    count: 4,
+    dotColor: '#f59e0b',
+    stroke: '#f59e0b',
+    glow: 'rgba(245, 158, 11, 0.55)',
+    badgeBg: 'rgba(245, 158, 11, 0.14)',
+  },
+];
+
+const CATEGORY_MAP = Object.fromEntries(CATEGORIES.map((c) => [c.id, c])) as Record<CategoryId, CategoryMeta>;
+
 interface WheelModule {
   label: string;
+  shortLabel: string;
+  category: CategoryId;
+  col: number;
+  row: number;
   tagline: string;
   description: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
 }
 
 const WHEEL_MODULES: WheelModule[] = [
   {
     label: 'MERCHANDISING',
+    shortLabel: 'Merchandising',
+    category: 'plan',
+    col: 1,
+    row: -1.5,
     tagline: 'Buyers, Styles, BOM & Pre-Costing',
     description: 'Manage buyer masters, style BOM consumption, size ratios, PO booking & PO combine batches.',
     icon: ShoppingBag,
   },
   {
     label: 'PLANNING',
+    shortLabel: 'Planning',
+    category: 'plan',
+    col: 2,
+    row: -1,
     tagline: 'TNA Critical Path & Lead-Time',
     description: 'Monitor Time & Action calendars, milestone deadlines, and missing actual date watchdogs.',
     icon: BarChart3,
   },
   {
-    label: 'STORE',
-    tagline: 'Fabric, Yarn & Roll Inventory',
-    description: 'Control grey & finished fabric GSM, dye batch lots, rack bins, and cutting floor issues.',
-    icon: Store,
-  },
-  {
-    label: 'GARMENTS PROD.',
-    tagline: 'Cutting, Sewing & Finishing Floors',
-    description: 'Run daily targets, real-time hourly TV display boards, and end-to-end WIP tracking.',
-    icon: Shirt,
-  },
-  {
-    label: 'TEXTILE',
-    tagline: 'Knitting, Dyeing & Yarn Control',
-    description: 'Calculate program yarn counts, knitting fabric weight (Kg/Dzn), and dyeing wastage allowances.',
-    icon: Grid3X3,
-  },
-  {
     label: 'COMMERCIAL',
+    shortLabel: 'Commercial',
+    category: 'plan',
+    col: 2,
+    row: 0,
     tagline: 'Export L/C, BTB L/C & Shipments',
     description: 'Track Master L/Cs, supplier Back-to-Back L/Cs, ex-factory stuffing, and BL/AWB manifests.',
     icon: Building2,
   },
   {
-    label: 'INDUSTRIAL ENG.',
-    tagline: 'SMV, Line Balancing & CM Cost',
-    description: 'Engineer garment SMV benchmarks, operator-to-helper ratios, and hourly line efficiency.',
-    icon: Cpu,
-  },
-  {
-    label: 'MANAGEMENT',
-    tagline: 'Executive KPI & Factory Control',
-    description: 'Real-time order FOB value, factory pipeline overview, shipment countdowns & approvals.',
-    icon: Users,
-  },
-  {
-    label: 'CONFIGURATION',
-    tagline: 'RBAC Security, Limits & Serials',
-    description: 'Manage role permissions, multi-tier approval workflows, cutting limits & 11 garment panels.',
-    icon: Settings,
-  },
-  {
-    label: 'ACCOUNTING',
-    tagline: 'General Ledger, Vouchers & P&L',
-    description: 'Maintain Chart of Accounts, Payment/Receipt/Contra vouchers & L/C bank realization.',
-    icon: Calculator,
-  },
-  {
-    label: 'PRINT & EMB.',
-    tagline: 'Wash, Screen Print, AOP & Embroidery',
-    description: 'Issue outside subcontract gate challans and reconcile received vs. rejected panels.',
-    icon: Palette,
-  },
-  {
     label: 'PROCUREMENT',
+    shortLabel: 'Procurement',
+    category: 'source',
+    col: 2,
+    row: 1,
     tagline: '8 Work Order Types & Suppliers',
     description: 'Issue Fabric, Yarn Dye, Yarn Twist, Block, Process & Accessories bookings from POs.',
     icon: ShoppingCart,
   },
   {
-    label: 'HR & PAYROLL',
-    tagline: 'Workforce, Biometrics & Salary Sheet',
-    description: 'Automate attendance, CL/SL/EL leave workflows, 2x OT wage sheets & printable payslips.',
-    icon: IdCard,
+    label: 'TRIMS & ACC.',
+    shortLabel: 'Trims & Acc.',
+    category: 'source',
+    col: 1,
+    row: 1.5,
+    tagline: 'Thread, Labels, Buttons & Cartons',
+    description: 'Monitor sewing thread cones, care labels, polybags & carton balances with reorder alerts.',
+    icon: Package,
   },
   {
-    label: 'QUALITY CTRL',
-    tagline: 'Inline/Endline DHU% & AQL 2.5',
-    description: 'Audit cutting, sewing & finishing defects, compute DHU% thresholds & track rejections.',
-    icon: CheckCircle2,
+    label: 'STORE',
+    shortLabel: 'Store',
+    category: 'source',
+    col: -1,
+    row: 1.5,
+    tagline: 'Fabric, Yarn & Roll Inventory',
+    description: 'Control grey & finished fabric GSM, dye batch lots, rack bins, and cutting floor issues.',
+    icon: Store,
   },
   {
     label: 'LOGISTIC',
+    shortLabel: 'Logistic',
+    category: 'source',
+    col: -2,
+    row: 1,
     tagline: 'Carton Manifests & Port Dispatch',
     description: 'Coordinate sea/air freight bookings, master cartons, container dispatch & destination ports.',
     icon: Truck,
   },
   {
-    label: 'TRIMS & ACC.',
-    tagline: 'Thread, Labels, Buttons & Cartons',
-    description: 'Monitor sewing thread cones, care labels, polybags & carton balances with reorder alerts.',
-    icon: Package,
+    label: 'TEXTILE',
+    shortLabel: 'Textile',
+    category: 'produce',
+    col: -2,
+    row: 0,
+    tagline: 'Knitting, Dyeing & Yarn Control',
+    description: 'Calculate program yarn counts, knitting fabric weight (Kg/Dzn), and dyeing wastage allowances.',
+    icon: Grid3X3,
+  },
+  {
+    label: 'GARMENTS PROD.',
+    shortLabel: 'Garments Prod.',
+    category: 'produce',
+    col: -2,
+    row: -1,
+    tagline: 'Cutting, Sewing & Finishing Floors',
+    description: 'Run daily targets, real-time hourly TV display boards, and end-to-end WIP tracking.',
+    icon: Shirt,
+  },
+  {
+    label: 'PRINT & EMB.',
+    shortLabel: 'Print & Emb.',
+    category: 'produce',
+    col: -1,
+    row: -1.5,
+    tagline: 'Wash, Screen Print, AOP & Embroidery',
+    description: 'Issue outside subcontract gate challans and reconcile received vs. rejected panels.',
+    icon: Palette,
+  },
+  {
+    label: 'INDUSTRIAL ENG.',
+    shortLabel: 'Industrial Eng.',
+    category: 'produce',
+    col: 0,
+    row: -1,
+    tagline: 'SMV, Line Balancing & CM Cost',
+    description: 'Engineer garment SMV benchmarks, operator-to-helper ratios, and hourly line efficiency.',
+    icon: Cpu,
+  },
+  {
+    label: 'QUALITY CTRL',
+    shortLabel: 'Quality Ctrl.',
+    category: 'produce',
+    col: 1,
+    row: -0.5,
+    tagline: 'Inline/Endline DHU% & AQL 2.5',
+    description: 'Audit cutting, sewing & finishing defects, compute DHU% thresholds & track rejections.',
+    icon: CheckCircle2,
+  },
+  {
+    label: 'CONFIGURATION',
+    shortLabel: 'Configuration',
+    category: 'business',
+    col: -1,
+    row: -0.5,
+    tagline: 'RBAC Security, Limits & Serials',
+    description: 'Manage role permissions, multi-tier approval workflows, cutting limits & 11 garment panels.',
+    icon: Settings,
+  },
+  {
+    label: 'HR & PAYROLL',
+    shortLabel: 'HR & Payroll',
+    category: 'business',
+    col: -1,
+    row: 0.5,
+    tagline: 'Workforce, Biometrics & Salary Sheet',
+    description: 'Automate attendance, CL/SL/EL leave workflows, 2x OT wage sheets & printable payslips.',
+    icon: IdCard,
+  },
+  {
+    label: 'ACCOUNTING',
+    shortLabel: 'Accounting',
+    category: 'business',
+    col: 0,
+    row: 1,
+    tagline: 'General Ledger, Vouchers & P&L',
+    description: 'Maintain Chart of Accounts, Payment/Receipt/Contra vouchers & L/C bank realization.',
+    icon: Calculator,
+  },
+  {
+    label: 'MANAGEMENT',
+    shortLabel: 'Management',
+    category: 'business',
+    col: 1,
+    row: 0.5,
+    tagline: 'Executive KPI & Factory Control',
+    description: 'Real-time order FOB value, factory pipeline overview, shipment countdowns & approvals.',
+    icon: Users,
   },
 ];
+
+const HEX_CLIP_PATH = 'polygon(25% 4%, 75% 4%, 98% 50%, 75% 96%, 25% 96%, 2% 50%)';
+const HEX_W = 104;
+const HEX_H = 90;
+const HEX_X_STEP = 84;
+const HEX_Y_STEP = 96;
 
 interface LoginResponseData {
   requiresOtp?: boolean;
@@ -167,6 +294,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [hoveredModule, setHoveredModule] = useState<WheelModule | null>(null);
+  const [activeCategory, setActiveCategory] = useState<CategoryId | null>(null);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -244,193 +372,245 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-2 bg-white text-[#0f172a]">
-      {/* Left Hero Panel: Deep Navy-Blue Tech ERP Wheel (matching reference) */}
-      <div className="relative hidden lg:flex flex-col items-center justify-between overflow-hidden bg-[radial-gradient(circle_at_50%_46%,#0c52a3_0%,#083576_48%,#041840_100%)] p-8 text-white">
-        <svg
-          className="pointer-events-none absolute inset-0 h-full w-full opacity-35"
-          viewBox="0 0 800 800"
-          preserveAspectRatio="xMidYMid slice"
-        >
-          <defs>
-            <radialGradient id="centerGlow" cx="50%" cy="46%" r="45%">
-              <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.45" />
-              <stop offset="100%" stopColor="#041840" stopOpacity="0" />
-            </radialGradient>
-          </defs>
-          <rect width="800" height="800" fill="url(#centerGlow)" />
-          <circle cx="400" cy="360" r="145" fill="none" stroke="#60a5fa" strokeOpacity="0.28" strokeWidth="1" />
-          <circle cx="400" cy="360" r="215" fill="none" stroke="#60a5fa" strokeOpacity="0.22" strokeWidth="1" strokeDasharray="3 5" />
-          <circle cx="400" cy="360" r="275" fill="none" stroke="#60a5fa" strokeOpacity="0.16" strokeWidth="1" />
-          <path d="M-40 690 Q 400 590 840 700" fill="none" stroke="#60a5fa" strokeOpacity="0.25" strokeWidth="1.2" />
-          <path d="M-40 730 Q 400 630 840 740" fill="none" stroke="#38bdf8" strokeOpacity="0.18" strokeWidth="1" />
-          <circle cx="95" cy="110" r="1.5" fill="#93c5fd" opacity="0.7" />
-          <circle cx="170" cy="65" r="1" fill="#bae6fd" opacity="0.6" />
-          <circle cx="670" cy="95" r="1.5" fill="#93c5fd" opacity="0.7" />
-          <circle cx="725" cy="195" r="1.2" fill="#e0f2fe" opacity="0.6" />
-          <circle cx="120" cy="560" r="1.2" fill="#93c5fd" opacity="0.5" />
-          <circle cx="695" cy="545" r="1.5" fill="#bae6fd" opacity="0.6" />
-        </svg>
+      {/* Left Hero Panel: Dark Navy 16-Module Hexagonal Honeycomb */}
+      <div className="relative hidden lg:flex flex-col items-center justify-between overflow-hidden bg-[#060d1f] p-7 text-white">
+        {/* Subtle Ambient Background Glow */}
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(56,189,248,0.14)_0%,rgba(10,21,48,0.45)_45%,rgba(6,13,31,0)_78%)]" />
 
-        <div className="h-4" />
+        {/* Top Headline & Category Legend */}
+        <div className="relative z-10 w-full max-w-[500px]">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h2 className="text-2xl font-black tracking-tight text-white">
+              16 modules.{' '}
+              <span className="text-sky-400">One source of truth.</span>
+            </h2>
+          </div>
+          <p className="mt-1 text-xs text-slate-400">
+            From merchandising to shipment, every department works from the same live data.
+          </p>
 
-        {/* Orbital ERP Wheel */}
-        <div className="relative flex h-[470px] w-[470px] items-center justify-center">
-          {/* Slowly Rotating Orbital Track + Spokes + Cards */}
-          <div
-            className="erp-orbit-cw absolute inset-0"
-            style={{ animationPlayState: hoveredModule ? 'paused' : 'running' }}
-          >
-            {WHEEL_MODULES.map((mod, idx) => {
-              const angleDeg = idx * (360 / WHEEL_MODULES.length) - 90;
-              const isActive = hoveredModule?.label === mod.label;
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {CATEGORIES.map((cat) => {
+              const isSelected = activeCategory === cat.id;
               return (
-                <div
-                  key={`line-${mod.label}`}
-                  className={`pointer-events-none absolute left-1/2 top-1/2 h-[1px] w-[195px] origin-left transition-all duration-300 ${
-                    isActive
-                      ? 'bg-gradient-to-r from-sky-200 via-sky-300 to-sky-400/90 opacity-100'
-                      : 'bg-gradient-to-r from-sky-300/50 via-sky-400/20 to-transparent opacity-80'
+                <button
+                  key={cat.id}
+                  type="button"
+                  onMouseEnter={() => setActiveCategory(cat.id)}
+                  onMouseLeave={() => setActiveCategory(null)}
+                  onClick={() => setActiveCategory((prev) => (prev === cat.id ? null : cat.id))}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-all ${
+                    isSelected
+                      ? 'border-white/40 bg-white/10 text-white shadow-sm'
+                      : 'border-white/10 bg-[#0b152c]/80 text-slate-300 hover:border-white/25 hover:text-white'
                   }`}
-                  style={{ transform: `rotate(${angleDeg}deg)` }}
-                />
-              );
-            })}
-
-            {WHEEL_MODULES.map((mod, idx) => {
-              const Icon = mod.icon;
-              const angleRad = ((idx * (360 / WHEEL_MODULES.length) - 90) * Math.PI) / 180;
-              const radius = 196;
-              const x = Math.cos(angleRad) * radius;
-              const y = Math.sin(angleRad) * radius;
-              const isActive = hoveredModule?.label === mod.label;
-              return (
-                <div
-                  key={mod.label}
-                  className="absolute z-20 -translate-x-1/2 -translate-y-1/2"
-                  style={{ left: `calc(50% + ${x}px)`, top: `calc(50% + ${y}px)` }}
                 >
-                  <div
-                    className="erp-orbit-ccw"
-                    style={{ animationPlayState: hoveredModule ? 'paused' : 'running' }}
-                  >
-                    <motion.div
-                      initial={{ opacity: 0, scale: 0.6 }}
-                      animate={{
-                        opacity: 1,
-                        scale: isActive ? 1.16 : 1,
-                        y: isActive ? -3 : [0, -3, 0],
-                      }}
-                      transition={{
-                        opacity: { duration: 0.35, delay: idx * 0.03, ease: ERP_EASE },
-                        scale: { type: 'spring', stiffness: 380, damping: 24 },
-                        y: isActive
-                          ? { duration: 0.2 }
-                          : { repeat: Infinity, duration: 3.2, delay: idx * 0.22, ease: 'easeInOut' },
-                      }}
-                      onMouseEnter={() => setHoveredModule(mod)}
-                      onMouseLeave={() => setHoveredModule(null)}
-                      onFocus={() => setHoveredModule(mod)}
-                      onBlur={() => setHoveredModule(null)}
-                      tabIndex={0}
-                      role="button"
-                      aria-label={`${mod.label}: ${mod.tagline}`}
-                      className={`flex h-[60px] w-[62px] cursor-pointer flex-col items-center justify-center rounded-xl border px-1 text-center shadow-lg backdrop-blur-xs transition-colors outline-none ${
-                        isActive
-                          ? 'border-sky-300 bg-[#0d3c8c]/95 shadow-[0_0_24px_rgba(56,189,248,0.65)]'
-                          : 'border-sky-400/35 bg-[#06265a]/90 hover:border-sky-300/80'
-                      }`}
-                    >
-                      <Icon className={`h-4 w-4 mb-1 transition-colors ${isActive ? 'text-white' : 'text-sky-200'}`} />
-                      <span className="text-[7px] font-bold leading-tight tracking-tight text-white/95">
-                        {mod.label}
-                      </span>
-                    </motion.div>
-                  </div>
-                </div>
+                  <span
+                    className="h-2.5 w-2.5 rotate-45 rounded-[2px]"
+                    style={{ backgroundColor: cat.dotColor }}
+                  />
+                  <span>{cat.label}</span>
+                  <span className="text-[10px] font-bold text-slate-400">{cat.count}</span>
+                </button>
               );
             })}
           </div>
-
-          <motion.div
-            animate={{
-              scale: hoveredModule ? 1.05 : [1, 1.04, 1],
-              boxShadow: hoveredModule
-                ? '0 0 68px rgba(56,189,248,0.9)'
-                : [
-                    '0 0 40px rgba(56,189,248,0.55)',
-                    '0 0 65px rgba(56,189,248,0.85)',
-                    '0 0 40px rgba(56,189,248,0.55)',
-                  ],
-            }}
-            transition={
-              hoveredModule
-                ? { duration: 0.25 }
-                : { repeat: Infinity, duration: 3.2, ease: 'easeInOut' }
-            }
-            className="relative z-10 flex h-36 w-36 items-center justify-center rounded-full bg-white ring-4 ring-sky-400/40 px-3 text-center"
-          >
-            <div className="pointer-events-none absolute inset-2 rounded-full border border-sky-100" />
-            <AnimatePresence mode="wait">
-              {hoveredModule ? (
-                <motion.div
-                  key={hoveredModule.label}
-                  initial={{ opacity: 0, scale: 0.88 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.88 }}
-                  transition={{ duration: 0.18, ease: ERP_EASE }}
-                  className="relative flex flex-col items-center justify-center"
-                >
-                  {React.createElement(hoveredModule.icon, {
-                    className: 'h-7 w-7 text-[#0b63f6] mb-1',
-                  })}
-                  <span className="text-[10px] font-black leading-tight tracking-wide text-[#0b2b5e]">
-                    {hoveredModule.label}
-                  </span>
-                  <span className="mt-0.5 text-[8px] font-semibold text-sky-600">
-                    ERP Module
-                  </span>
-                </motion.div>
-              ) : (
-                <motion.span
-                  key="erp-default"
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.9 }}
-                  transition={{ duration: 0.18, ease: ERP_EASE }}
-                  className="relative text-3xl font-black tracking-wide text-[#0b2b5e]"
-                >
-                  ERP
-                </motion.span>
-              )}
-            </AnimatePresence>
-          </motion.div>
         </div>
 
-        {/* Bottom Glassmorphic Info Banner (updates dynamically on card hover) */}
-        <div className="relative z-10 w-full max-w-[445px] min-h-[86px] rounded-xl border border-sky-300/25 bg-[#06224e]/80 px-5 py-3.5 shadow-xl backdrop-blur-md transition-colors">
+        {/* Animated 16-Module Hexagonal Honeycomb */}
+        <div className="relative z-10 my-2 flex h-[450px] w-full max-w-[500px] items-center justify-center">
+          <div className="relative h-[450px] w-[460px] scale-[0.94] xl:scale-100">
+            {/* Ghost top & bottom decorative hexagons matching reference */}
+            {[
+              { col: 0, row: -2 },
+              { col: 0, row: 2 },
+            ].map((ghost, gIdx) => (
+              <div
+                key={`ghost-${gIdx}`}
+                className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
+                style={{
+                  left: `calc(50% + ${ghost.col * HEX_X_STEP}px)`,
+                  top: `calc(50% + ${ghost.row * HEX_Y_STEP}px)`,
+                  width: `${HEX_W}px`,
+                  height: `${HEX_H}px`,
+                }}
+              >
+                <svg viewBox="0 0 104 90" className="h-full w-full opacity-25">
+                  <polygon
+                    points="26,3 78,3 102,45 78,87 26,87 2,45"
+                    fill="#0a1329"
+                    stroke="#1e293b"
+                    strokeWidth="1.2"
+                  />
+                </svg>
+              </div>
+            ))}
+
+            {/* 16 Interactive Module Hexagons */}
+            {WHEEL_MODULES.map((mod, idx) => {
+              const Icon = mod.icon;
+              const cat = CATEGORY_MAP[mod.category];
+              const isHovered = hoveredModule?.label === mod.label;
+              const isCategoryMatch = !activeCategory || activeCategory === mod.category;
+              const dimmed = activeCategory !== null && !isCategoryMatch && !isHovered;
+
+              return (
+                <motion.div
+                  key={mod.label}
+                  initial={{ opacity: 0, scale: 0.72 }}
+                  animate={{
+                    opacity: dimmed ? 0.3 : 1,
+                    scale: isHovered ? 1.09 : 1,
+                    y: isHovered ? -2 : [0, -2.5, 0],
+                  }}
+                  transition={{
+                    opacity: { duration: 0.3, delay: idx * 0.025 },
+                    scale: { type: 'spring', stiffness: 380, damping: 24 },
+                    y: isHovered
+                      ? { duration: 0.2 }
+                      : { repeat: Infinity, duration: 3.6, delay: idx * 0.18, ease: 'easeInOut' },
+                  }}
+                  onMouseEnter={() => setHoveredModule(mod)}
+                  onMouseLeave={() => setHoveredModule(null)}
+                  onFocus={() => setHoveredModule(mod)}
+                  onBlur={() => setHoveredModule(null)}
+                  tabIndex={0}
+                  role="button"
+                  aria-label={`${mod.shortLabel}: ${mod.tagline}`}
+                  className="group absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer outline-none"
+                  style={{
+                    left: `calc(50% + ${mod.col * HEX_X_STEP}px)`,
+                    top: `calc(50% + ${mod.row * HEX_Y_STEP}px)`,
+                    width: `${HEX_W}px`,
+                    height: `${HEX_H}px`,
+                    zIndex: isHovered ? 30 : 15,
+                    filter: isHovered ? `drop-shadow(0 0 14px ${cat.glow})` : 'none',
+                  }}
+                >
+                  <svg viewBox="0 0 104 90" className="absolute inset-0 h-full w-full">
+                    <polygon
+                      points="26,3 78,3 102,45 78,87 26,87 2,45"
+                      fill={isHovered ? '#0f1d3d' : '#091228'}
+                      stroke={cat.stroke}
+                      strokeOpacity={isHovered ? 1 : 0.78}
+                      strokeWidth={isHovered ? 2.2 : 1.5}
+                    />
+                  </svg>
+                  <div
+                    className="relative flex h-full w-full flex-col items-center justify-center px-2 text-center"
+                    style={{ clipPath: HEX_CLIP_PATH }}
+                  >
+                    <Icon
+                      className="mb-1 h-4 w-4 transition-transform duration-200 group-hover:scale-110"
+                      style={{ color: isHovered ? '#ffffff' : cat.dotColor }}
+                    />
+                    <span className="text-[9.5px] font-semibold leading-tight tracking-tight text-slate-100">
+                      {mod.shortLabel}
+                    </span>
+                  </div>
+                </motion.div>
+              );
+            })}
+
+            {/* Center Glowing White ERP Hexagon */}
+            <motion.div
+              animate={{
+                scale: hoveredModule ? 1.05 : [1, 1.03, 1],
+              }}
+              transition={
+                hoveredModule
+                  ? { duration: 0.2 }
+                  : { repeat: Infinity, duration: 3.4, ease: 'easeInOut' }
+              }
+              className="absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2"
+              style={{
+                width: `${HEX_W + 6}px`,
+                height: `${HEX_H + 6}px`,
+                filter: 'drop-shadow(0 0 22px rgba(255, 255, 255, 0.45))',
+              }}
+            >
+              <svg viewBox="0 0 104 90" className="absolute inset-0 h-full w-full">
+                <polygon
+                  points="26,3 78,3 102,45 78,87 26,87 2,45"
+                  fill="#ffffff"
+                  stroke="#bae6fd"
+                  strokeWidth="2"
+                />
+              </svg>
+              <div className="relative flex h-full w-full flex-col items-center justify-center px-2 text-center">
+                <AnimatePresence mode="wait">
+                  {hoveredModule ? (
+                    <motion.div
+                      key={hoveredModule.label}
+                      initial={{ opacity: 0, scale: 0.88 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.88 }}
+                      transition={{ duration: 0.16, ease: ERP_EASE }}
+                      className="flex flex-col items-center justify-center"
+                    >
+                      {React.createElement(hoveredModule.icon, {
+                        className: 'mb-1 h-5 w-5',
+                        style: { color: CATEGORY_MAP[hoveredModule.category].dotColor },
+                      })}
+                      <span className="text-[9.5px] font-black leading-tight text-[#0b2b5e]">
+                        {hoveredModule.shortLabel}
+                      </span>
+                    </motion.div>
+                  ) : (
+                    <motion.span
+                      key="erp-center"
+                      initial={{ opacity: 0, scale: 0.9 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.9 }}
+                      transition={{ duration: 0.16, ease: ERP_EASE }}
+                      className="text-2xl font-black tracking-wide text-[#0b2b5e]"
+                    >
+                      ERP
+                    </motion.span>
+                  )}
+                </AnimatePresence>
+              </div>
+            </motion.div>
+          </div>
+        </div>
+
+        {/* Bottom Glassmorphic Info Banner (updates dynamically on hexagon hover) */}
+        <div className="relative z-10 w-full max-w-[465px] min-h-[78px] rounded-xl border border-slate-700/60 bg-[#0b152c]/85 px-5 py-3 shadow-xl backdrop-blur-md transition-colors">
           <AnimatePresence mode="wait">
             {hoveredModule ? (
               <motion.div
                 key={hoveredModule.label}
-                initial={{ opacity: 0, y: 5 }}
+                initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -5 }}
-                transition={{ duration: 0.18, ease: ERP_EASE }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.16, ease: ERP_EASE }}
                 className="flex items-start gap-3.5"
               >
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-sky-300/40 bg-sky-400/20 text-sky-200">
-                  {React.createElement(hoveredModule.icon, { className: 'h-5 w-5' })}
+                <div
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/15"
+                  style={{
+                    backgroundColor: CATEGORY_MAP[hoveredModule.category].badgeBg,
+                    color: CATEGORY_MAP[hoveredModule.category].dotColor,
+                  }}
+                >
+                  {React.createElement(hoveredModule.icon, { className: 'h-4 w-4' })}
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="rounded bg-sky-400/20 px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider text-sky-200">
+                    <span
+                      className="rounded px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider"
+                      style={{
+                        backgroundColor: CATEGORY_MAP[hoveredModule.category].badgeBg,
+                        color: CATEGORY_MAP[hoveredModule.category].dotColor,
+                      }}
+                    >
                       {hoveredModule.label}
                     </span>
                     <h3 className="truncate text-xs font-bold text-white">
                       {hoveredModule.tagline}
                     </h3>
                   </div>
-                  <p className="mt-1 text-[11px] leading-snug text-slate-200">
+                  <p className="mt-1 text-[11px] leading-snug text-slate-300">
                     {hoveredModule.description}
                   </p>
                 </div>
@@ -438,13 +618,13 @@ export default function LoginPage() {
             ) : (
               <motion.div
                 key="default-banner"
-                initial={{ opacity: 0, y: 5 }}
+                initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -5 }}
-                transition={{ duration: 0.18, ease: ERP_EASE }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.16, ease: ERP_EASE }}
                 className="flex items-center gap-3.5"
               >
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-sky-400/30 bg-sky-500/15 text-sky-300">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-sky-400/30 bg-sky-500/15 text-sky-300">
                   <ShieldCheck className="h-5 w-5" />
                 </div>
                 <div>
