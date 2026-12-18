@@ -243,7 +243,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     'Leave Management': true,
   });
 
-  const [authChecked, setAuthChecked] = useState(pathname === '/login');
+  const isPublicRoute = pathname === '/' || pathname === '/login';
+  const [authChecked, setAuthChecked] = useState(isPublicRoute);
   const [currentUser, setCurrentUser] = useState<ExtendedUserSession | null>(null);
   const [customRoles, setCustomRoles] = useState<RoleDefinition[]>(INITIAL_ROLES);
   const [roleMenuOpen, setRoleMenuOpen] = useState(false);
@@ -279,7 +280,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       }
     }
 
-    if (pathname === '/login') {
+    if (isPublicRoute) {
       setAuthChecked(true);
       return;
     }
@@ -381,7 +382,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     return 'Regards ERP';
   }, [pathname]);
 
-  if (pathname === '/login') {
+  if (isPublicRoute) {
     return (
       <MotionConfig reducedMotion="user">
         <div className="min-h-screen">{children}</div>
