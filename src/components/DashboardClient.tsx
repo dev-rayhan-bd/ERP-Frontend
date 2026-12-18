@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import {
   Calendar,
@@ -62,6 +62,69 @@ function getMonthKey(dateStr: string): string {
   return `${m}-${y}`;
 }
 
+interface FactoryProfile {
+  label: string;
+  capacityByCat: Record<'KNIT' | 'WOVEN' | 'SWEATER', number>;
+  orderScale: number;
+  sewingEfficiency: number;
+  exportRate: number;
+  buyerShare: number;
+  styleShare: number;
+}
+
+const FACTORY_PROFILES: Record<string, FactoryProfile> = {
+  'All Factories (Group)': {
+    label: 'All Factories (Group)',
+    capacityByCat: { KNIT: 120000, WOVEN: 76000, SWEATER: 45000 },
+    orderScale: 1,
+    sewingEfficiency: 0.72,
+    exportRate: 0.28,
+    buyerShare: 1,
+    styleShare: 1,
+  },
+  'Regards Fashion Ltd.': {
+    label: 'Regards Fashion Ltd.',
+    capacityByCat: { KNIT: 45000, WOVEN: 32000, SWEATER: 18000 },
+    orderScale: 1,
+    sewingEfficiency: 0.68,
+    exportRate: 0.22,
+    buyerShare: 0.6,
+    styleShare: 1,
+  },
+  'Regard Garments Ltd.': {
+    label: 'Regard Garments Ltd.',
+    capacityByCat: { KNIT: 32000, WOVEN: 28000, SWEATER: 15000 },
+    orderScale: 0.74,
+    sewingEfficiency: 0.78,
+    exportRate: 0.35,
+    buyerShare: 0.4,
+    styleShare: 1,
+  },
+  'Regards Textile Ltd.': {
+    label: 'Regards Textile Ltd.',
+    capacityByCat: { KNIT: 58000, WOVEN: 16000, SWEATER: 12000 },
+    orderScale: 1.28,
+    sewingEfficiency: 0.84,
+    exportRate: 0.42,
+    buyerShare: 0.8,
+    styleShare: 1,
+  },
+};
+
+const CATEGORY_SCALE: Record<'KNIT' | 'WOVEN' | 'SWEATER', number> = {
+  KNIT: 1,
+  WOVEN: 0.62,
+  SWEATER: 0.44,
+};
+
+function normalizeFactoryName(raw: string): string {
+  const upper = raw.trim().toUpperCase();
+  if (upper.includes('GARMENTS')) return 'Regard Garments Ltd.';
+  if (upper.includes('TEXTILE')) return 'Regards Textile Ltd.';
+  if (upper.includes('ALL')) return 'All Factories (Group)';
+  return 'Regards Fashion Ltd.';
+}
+
 export default function DashboardClient({
   buyersCount,
   stylesCount,
@@ -75,10 +138,68 @@ export default function DashboardClient({
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const [showOrdersDrawer, setShowOrdersDrawer] = useState(false);
 
+  useEffect(() => {
+    const saved = typeof window !== 'undefined' ? localStorage.getItem('rg_active_company') : null;
+    if (saved) {
+      setSelectedFactory(normalizeFactoryName(saved));
+    }
+    const handleCompanySync = (e: Event) => {
+      const detail = (e as CustomEvent<string>).detail;
+      if (detail) {
+        setSelectedFactory(normalizeFactoryName(detail));
+      }
+    };
+    window.addEventListener('rg:company-change', handleCompanySync);
+    return () => window.removeEventListener('rg:company-change', handleCompanySync);
+  }, []);
+
+  const handleFactorySelect = (factoryName: string) => {
+    setSelectedFactory(factoryName);
+    if (typeof window !== 'undefined' && factoryName !== 'All Factories (Group)') {
+      const upper = factoryName.toUpperCase();
+      localStorage.setItem('rg_active_company', upper);
+      window.dispatchEvent(new CustomEvent('rg:company-change', { detail: upper }));
+    }
+  };
+
+  const activeProfile = FACTORY_PROFILES[selectedFactory] || FACTORY_PROFILES['Regards Fashion Ltd.'];
+
+  const factoryPos = useMemo(() => {
+    const catScale = CATEGORY_SCALE[activeCategory];
+    return pos.map((p, idx) => {
+      const qtyFactor =
+        selectedFactory === 'All Factories (Group)'
+          ? 1.65 * catScale
+          : activeProfile.orderScale * catScale * (idx % 2 === 0 ? 1 : 0.9);
+      const scaledQty = Math.max(0, Math.round(p.orderQty * qtyFactor));
+      return {
+        ...p,
+        orderQty: scaledQty,
+        assignedFactory:
+          selectedFactory === 'All Factories (Group)'
+            ? (['Regards Fashion Ltd.', 'Regard Garments Ltd.', 'Regards Textile Ltd.'][idx % 3])
+            : selectedFactory,
+      };
+    });
+  }, [pos, selectedFactory, activeCategory, activeProfile]);
+
+  const effectiveBuyersCount = Math.max(
+    buyersCount > 0 ? 1 : 0,
+    Math.round(buyersCount * activeProfile.buyerShare)
+  );
+  const effectiveStylesCount = Math.max(
+    stylesCount > 0 ? 1 : 0,
+    Math.round(stylesCount * activeProfile.styleShare)
+  );
+  const effectivePoCount =
+    selectedFactory === 'All Factories (Group)'
+      ? poCount * 3
+      : Math.max(poCount > 0 ? 1 : 0, Math.round(poCount * activeProfile.orderScale));
+
   const monthlyData = useMemo(() => {
-    const baseCapacity = 40000;
+    const baseCapacity = activeProfile.capacityByCat[activeCategory];
     return MONTH_LABELS.map((label, idx) => {
-      const monthPos = pos.filter((p) => {
+      const monthPos = factoryPos.filter((p) => {
         const ordKey = getMonthKey(p.orderDate);
         const shipKey = getMonthKey(p.shipmentDate);
         return ordKey === label || shipKey === label;
@@ -88,9 +209,9 @@ export default function DashboardClient({
       const confirmedCm = monthPos.reduce((s, p) => s + p.orderQty * p.targetCm, 0);
       const avgFob = confirmedQty > 0 ? confirmedVal / confirmedQty : 0;
       const avgCm = confirmedQty > 0 ? confirmedCm / confirmedQty : 0;
-      const sewingQty = Math.floor(confirmedQty * 0.65);
+      const sewingQty = Math.floor(confirmedQty * activeProfile.sewingEfficiency);
       const sewingBal = sewingQty - confirmedQty;
-      const exportQty = 0;
+      const exportQty = Math.floor(confirmedQty * activeProfile.exportRate);
       const exportBal = exportQty - confirmedQty;
       const capacityQty = idx < 10 ? baseCapacity : 0;
 
@@ -110,7 +231,7 @@ export default function DashboardClient({
         cmRatio: confirmedVal > 0 ? Math.round((confirmedCm / confirmedVal) * 100) : 0,
       };
     });
-  }, [pos]);
+  }, [factoryPos, activeProfile, activeCategory]);
 
   const totals = useMemo(() => {
     const totalOrder = monthlyData.reduce((s, m) => s + m.totalOrder, 0);
@@ -207,7 +328,7 @@ export default function DashboardClient({
                   className={`relative rounded-md px-3.5 py-1.5 text-xs font-bold transition ${
                     active
                       ? 'text-white shadow-2xs'
-                      : 'border border-[#e2e8f0] bg-white text-[#475569] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                      : 'border border-[#e2e8f0] bg-white text-[#475569] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
                   }`}
                 >
                   {active && (
@@ -225,13 +346,16 @@ export default function DashboardClient({
 
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-[#475569] dark:text-slate-300">
             <span className="rounded-md border border-[#e2e8f0] bg-[#f8fafc] px-2.5 py-1 dark:border-slate-800 dark:bg-slate-900">
-              Buyers: <strong className="text-[#0f172a] dark:text-white">{buyersCount}</strong>
+              Factory: <strong className="text-[#0b63f6] dark:text-sky-400">{selectedFactory}</strong>
             </span>
             <span className="rounded-md border border-[#e2e8f0] bg-[#f8fafc] px-2.5 py-1 dark:border-slate-800 dark:bg-slate-900">
-              Styles: <strong className="text-[#0f172a] dark:text-white">{stylesCount}</strong>
+              Buyers: <strong className="text-[#0f172a] dark:text-white">{effectiveBuyersCount}</strong>
             </span>
             <span className="rounded-md border border-[#e2e8f0] bg-[#f8fafc] px-2.5 py-1 dark:border-slate-800 dark:bg-slate-900">
-              Confirmed POs: <strong className="text-[#0b63f6]">{poCount}</strong>
+              Styles: <strong className="text-[#0f172a] dark:text-white">{effectiveStylesCount}</strong>
+            </span>
+            <span className="rounded-md border border-[#e2e8f0] bg-[#f8fafc] px-2.5 py-1 dark:border-slate-800 dark:bg-slate-900">
+              Confirmed POs: <strong className="text-[#0b63f6]">{effectivePoCount}</strong>
             </span>
           </div>
         </div>
@@ -242,11 +366,13 @@ export default function DashboardClient({
             <span className="font-medium text-[#334155] dark:text-slate-300">Factory</span>
             <select
               value={selectedFactory}
-              onChange={(e) => setSelectedFactory(e.target.value)}
-              className="h-9 min-w-[180px] rounded-md border border-[#cbd5e1] bg-white px-3 text-xs text-[#334155] focus:border-[#0b63f6] focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              onChange={(e) => handleFactorySelect(e.target.value)}
+              className="h-9 min-w-[190px] rounded-md border border-[#cbd5e1] bg-white px-3 text-xs text-[#334155] focus:border-[#0b63f6] focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
             >
+              <option value="All Factories (Group)">All Factories (Group)</option>
               <option value="Regards Fashion Ltd.">Regards Fashion Ltd.</option>
               <option value="Regard Garments Ltd.">Regard Garments Ltd.</option>
+              <option value="Regards Textile Ltd.">Regards Textile Ltd.</option>
             </select>
           </div>
 
@@ -283,9 +409,9 @@ export default function DashboardClient({
 
           <Link
             href="/merchandising/purchase-orders"
-            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#cbd5e1] bg-white px-3.5 text-xs font-medium text-[#0f172a] shadow-2xs transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#cbd5e1] bg-white px-3.5 text-xs font-medium text-[#0f172a] shadow-2xs transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800 dark:hover:text-white"
           >
-            <Search className="h-3.5 w-3.5 text-slate-500" />
+            <Search className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
             <span>Search Dashboard</span>
           </Link>
 
@@ -313,7 +439,7 @@ export default function DashboardClient({
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="w-24 hidden sm:block" />
             <h2 className="text-xs font-bold text-[#0f172a] dark:text-white">
-              Monthly Capacity, Order &amp; Export Report ({activeCategory})
+              Monthly Capacity, Order &amp; Export Report ({activeCategory} — {selectedFactory})
             </h2>
             <div className="flex items-center gap-3 rounded-full border border-[#e2e8f0] bg-[#f8fafc] px-3 py-1 text-[11px] font-medium text-[#334155] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
               <span className="flex items-center gap-1.5">
@@ -630,7 +756,7 @@ export default function DashboardClient({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#e2e8f0] dark:divide-slate-800">
-                {pos.map((po, idx) => (
+                {factoryPos.map((po, idx) => (
                   <MotionTableRow key={po.id} index={idx} className="hover:bg-[#f8fafc] dark:hover:bg-slate-800/40">
                     <td className="py-2 px-3 font-bold text-[#0b63f6]">{po.poNo}</td>
                     <td className="py-2 px-3">{po.buyerName}</td>

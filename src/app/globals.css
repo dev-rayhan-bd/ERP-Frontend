@@ -43,6 +43,26 @@ body {
   background: #334155;
 }
 
+/* Ensure form inputs & modals remain readable in dark mode */
+.dark input:not([type="checkbox"]):not([type="radio"]),
+.dark select,
+.dark textarea {
+  color-scheme: dark;
+  color: #0f172a;
+}
+
+.dark input.bg-slate-800,
+.dark input.dark\:bg-slate-800,
+.dark input.dark\:bg-slate-900,
+.dark input.bg-transparent,
+.dark select.dark\:bg-slate-800,
+.dark select.dark\:bg-slate-900,
+.dark select.bg-transparent,
+.dark textarea.dark\:bg-slate-800,
+.dark textarea.dark\:bg-slate-900 {
+  color: #f8fafc;
+}
+
 @keyframes erpShimmer {
   0% {
     background-position: 200% 0;

@@ -656,10 +656,6 @@ export default function LoginPage() {
               </div>
               <span className="text-xl font-black tracking-tight text-[#0f172a]">Regards</span>
             </div>
-            <span className="hidden h-4 w-[1px] bg-slate-200 sm:inline-block" />
-            <span className="hidden text-[10px] font-medium uppercase tracking-[0.2em] text-slate-500 sm:inline-block">
-              Fast Accurate Information
-            </span>
           </div>
 
           <div className="flex items-center gap-1.5 rounded-md border border-[#e2e8f0] bg-white px-2.5 py-1 text-xs font-medium text-[#334155] shadow-2xs">

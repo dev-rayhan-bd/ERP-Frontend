@@ -230,6 +230,30 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [company, setCompany] = useState('REGARDS FASHION LTD.');
+
+  useEffect(() => {
+    const savedCompany = typeof window !== 'undefined' ? localStorage.getItem('rg_active_company') : null;
+    if (savedCompany) {
+      setCompany(savedCompany);
+    }
+    const handleCompanySync = (e: Event) => {
+      const detail = (e as CustomEvent<string>).detail;
+      if (detail) {
+        setCompany(detail.toUpperCase());
+      }
+    };
+    window.addEventListener('rg:company-change', handleCompanySync);
+    return () => window.removeEventListener('rg:company-change', handleCompanySync);
+  }, []);
+
+  const handleCompanyChange = (nextCompany: string) => {
+    const normalized = nextCompany.toUpperCase();
+    setCompany(normalized);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('rg_active_company', normalized);
+      window.dispatchEvent(new CustomEvent('rg:company-change', { detail: normalized }));
+    }
+  };
   const [searchQuery, setSearchQuery] = useState('');
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -456,7 +480,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                   </div>
                   <select
                     value={company}
-                    onChange={(e) => setCompany(e.target.value)}
+                    onChange={(e) => handleCompanyChange(e.target.value)}
                     aria-label="Active Factory"
                     className="w-full appearance-none truncate bg-transparent text-[11px] font-bold tracking-tight text-[#0f172a] focus:outline-none cursor-pointer dark:text-white"
                   >
@@ -551,7 +575,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                                     className={`relative flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[12px] transition-colors ${
                                       active
                                         ? 'font-semibold text-[#0b63f6] dark:text-blue-400'
-                                        : 'text-[#334155] hover:bg-[#f8fafc] hover:text-[#0f172a] dark:text-slate-300 dark:hover:bg-slate-800/50'
+                                        : 'text-[#334155] hover:bg-[#f8fafc] hover:text-[#0f172a] dark:text-slate-300 dark:hover:bg-slate-800/50 dark:hover:text-white'
                                     }`}
                                   >
                                     {active && (
@@ -589,7 +613,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                                       onClick={() =>
                                         setOpenFolders((prev) => ({ ...prev, [folder.name]: !folderOpen }))
                                       }
-                                      className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-[12px] font-medium text-[#334155] hover:bg-[#f8fafc] dark:text-slate-300 dark:hover:bg-slate-800/50"
+                                      className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-[12px] font-medium text-[#334155] hover:bg-[#f8fafc] hover:text-[#0f172a] dark:text-slate-300 dark:hover:bg-slate-800/50 dark:hover:text-white"
                                     >
                                       <span className="flex items-center gap-2 truncate">
                                         <Folder className="h-3.5 w-3.5 text-[#475569] shrink-0" />
@@ -621,7 +645,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                                                 className={`relative flex items-center gap-2 rounded-md px-2 py-1.5 text-[12px] transition-colors ${
                                                   active
                                                     ? 'font-semibold text-[#0b63f6] dark:text-blue-400'
-                                                    : 'text-[#334155] hover:bg-[#f8fafc] dark:text-slate-300 dark:hover:bg-slate-800/50'
+                                                    : 'text-[#334155] hover:bg-[#f8fafc] hover:text-[#0f172a] dark:text-slate-300 dark:hover:bg-slate-800/50 dark:hover:text-white'
                                                 }`}
                                               >
                                                 {active && (
