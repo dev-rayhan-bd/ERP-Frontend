@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { Search, Plus } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Search, Plus, Upload } from 'lucide-react';
 import { api, ApiClientError } from '@/lib/api-client';
 
 export default function AttendanceDetailsPage() {
@@ -133,6 +133,71 @@ export default function AttendanceDetailsPage() {
     }
   };
 
+  const bulkFileRef = useRef<HTMLInputElement>(null);
+  const [bulkStatusMsg, setBulkStatusMsg] = useState('');
+  const [isBulkImporting, setIsBulkImporting] = useState(false);
+
+  const handleBulkCsvImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setErrorMsg('');
+    setBulkStatusMsg('');
+    setIsBulkImporting(true);
+    try {
+      const text = await file.text();
+      const lines = text
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      if (lines.length < 2) {
+        throw new Error('CSV/TSV file must contain a header row and at least 1 data row.');
+      }
+      const sep = lines[0].includes('\t') ? '\t' : ',';
+      const headers = lines[0].split(sep).map((h) => h.trim().toLowerCase());
+      const records = lines.slice(1).map((line) => {
+        const cols = line.split(sep).map((c) => c.trim());
+        const get = (keys: string[], fallback = '') => {
+          const idx = headers.findIndex((h) => keys.some((k) => h.includes(k)));
+          return idx >= 0 && cols[idx] !== undefined ? cols[idx] : fallback;
+        };
+        const statusRaw = get(['status'], 'P').toUpperCase();
+        const status = (['P', 'A', 'L', 'W', 'H'].includes(statusRaw) ? statusRaw : 'P') as
+          | 'P'
+          | 'A'
+          | 'L'
+          | 'W'
+          | 'H';
+        return {
+          empCode: get(['empcode', 'emp_code', 'emp id', 'code'], cols[0] || ''),
+          attendDate: get(['date', 'attenddate'], selectedDate) || selectedDate,
+          inTime: get(['in', 'intime'], '08:00 AM'),
+          outTime: get(['out', 'outtime'], '05:00 PM'),
+          lateMinutes: Number(get(['late'], '0')) || 0,
+          workingHours: Number(get(['work', 'workinghours'], status === 'A' ? '0' : '8')) || 0,
+          overtimeHours: Number(get(['ot', 'overtime'], '0')) || 0,
+          status,
+          shiftName: get(['shift'], 'General 8H') || 'General 8H',
+        };
+      });
+
+      const res = await api.post<{ importedCount: number; records: any[] }>(
+        '/payroll/attendance/bulk',
+        { records },
+        { idempotencyKey: `att-bulk-${file.name}-${file.size}-${file.lastModified}` }
+      );
+      setBulkStatusMsg(`Successfully imported ${res.data?.importedCount ?? records.length} attendance rows.`);
+      const refreshed = await api.get<any[]>('/payroll/attendance?limit=100');
+      if (refreshed.data && refreshed.data.length > 0) {
+        setAttendanceRecords(refreshed.data.map(mapRecord));
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Bulk attendance import failed.');
+    } finally {
+      setIsBulkImporting(false);
+      if (bulkFileRef.current) bulkFileRef.current.value = '';
+    }
+  };
+
   const filtered = attendanceRecords.filter((rec) => {
     const matchDept = selectedDept === 'All' || rec.department === selectedDept;
     const matchCode =
@@ -185,6 +250,22 @@ export default function AttendanceDetailsPage() {
               className="rounded-lg border border-slate-300 bg-white pl-8 pr-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
             />
           </div>
+          <input
+            ref={bulkFileRef}
+            type="file"
+            accept=".csv,.tsv,.txt"
+            className="hidden"
+            onChange={handleBulkCsvImport}
+          />
+          <button
+            type="button"
+            disabled={isBulkImporting}
+            onClick={() => bulkFileRef.current?.click()}
+            className="flex items-center space-x-1 rounded-lg border border-emerald-600 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-60 dark:bg-emerald-950/40 dark:text-emerald-300"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            <span>{isBulkImporting ? 'Importing...' : 'Excel/CSV Bulk Import'}</span>
+          </button>
           <button
             onClick={() => setIsPunchOpen(true)}
             className="flex items-center space-x-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 shadow-sm"
@@ -228,6 +309,11 @@ export default function AttendanceDetailsPage() {
       </div>
 
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-x-auto">
+        {bulkStatusMsg && (
+          <div className="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+            {bulkStatusMsg}
+          </div>
+        )}
         {errorMsg && (
           <div className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
             {errorMsg}

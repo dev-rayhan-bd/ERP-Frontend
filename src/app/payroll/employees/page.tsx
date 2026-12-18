@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { Plus, Loader2 } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Plus, Loader2, Upload } from 'lucide-react';
 import { api, ApiClientError } from '@/lib/api-client';
 import { MotionButton, MotionCard, MotionTableRow, AnimatedModal } from '@/components/MotionPrimitives';
 
@@ -65,6 +65,65 @@ export default function EmployeeDirectoryPage() {
   const [category, setCategory] = useState('Worker');
   const [grossSalary, setGrossSalary] = useState(16000);
   const [proximityCard, setProximityCard] = useState('CRD-88245');
+  const bulkFileRef = useRef<HTMLInputElement>(null);
+  const [bulkStatusMsg, setBulkStatusMsg] = useState('');
+  const [isBulkImporting, setIsBulkImporting] = useState(false);
+
+  const handleBulkCsvImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setErrorMsg('');
+    setBulkStatusMsg('');
+    setIsBulkImporting(true);
+    try {
+      const text = await file.text();
+      const lines = text
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      if (lines.length < 2) {
+        throw new Error('CSV/TSV file must have a header row and at least 1 employee row.');
+      }
+      const sep = lines[0].includes('\t') ? '\t' : ',';
+      const headers = lines[0].split(sep).map((h) => h.trim().toLowerCase());
+      const parsed = lines.slice(1).map((line) => {
+        const cols = line.split(sep).map((c) => c.trim());
+        const get = (keys: string[], fallback = '') => {
+          const idx = headers.findIndex((h) => keys.some((k) => h.includes(k)));
+          return idx >= 0 && cols[idx] !== undefined && cols[idx] !== '' ? cols[idx] : fallback;
+        };
+        return {
+          empCode: get(['empcode', 'emp_code', 'emp id', 'code'], cols[0] || ''),
+          empName: get(['empname', 'emp_name', 'name'], cols[1] || 'Employee'),
+          designation: get(['designation', 'title', 'post'], 'Sewing Operator'),
+          department: get(['department', 'dept'], 'Sewing'),
+          section: get(['section', 'line'], 'General'),
+          category: get(['category', 'type'], 'Worker'),
+          grossSalary: Number(get(['salary', 'gross'], '15000')) || 15000,
+          proximityCard: get(['rfid', 'proximity', 'card'], '') || undefined,
+          payMode: get(['paymode', 'pay_mode', 'mode'], 'Bank'),
+          phone: get(['phone', 'mobile'], '') || undefined,
+          status: get(['status'], 'Active'),
+        };
+      });
+
+      const res = await api.post<{ importedCount: number }>(
+        '/payroll/employees/bulk',
+        { employees: parsed },
+        { idempotencyKey: `emp-bulk-${file.name}-${file.size}-${file.lastModified}` }
+      );
+      setBulkStatusMsg(`Successfully imported ${res.data?.importedCount ?? parsed.length} employees.`);
+      const refreshed = await api.get<any[]>('/payroll/employees?limit=100');
+      if (refreshed.data && refreshed.data.length > 0) {
+        setEmployees(refreshed.data.map(formatEmp));
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Bulk employee import failed.');
+    } finally {
+      setIsBulkImporting(false);
+      if (bulkFileRef.current) bulkFileRef.current.value = '';
+    }
+  };
 
   const formatEmp = (e: any) => ({
     id: e.id,
@@ -155,16 +214,39 @@ export default function EmployeeDirectoryPage() {
           </p>
         </div>
 
-        <MotionButton
-          onClick={() => setIsModalOpen(true)}
-          className="flex items-center space-x-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 shadow-sm"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Add Employee</span>
-        </MotionButton>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={bulkFileRef}
+            type="file"
+            accept=".csv,.tsv,.txt"
+            className="hidden"
+            onChange={handleBulkCsvImport}
+          />
+          <MotionButton
+            type="button"
+            disabled={isBulkImporting}
+            onClick={() => bulkFileRef.current?.click()}
+            className="flex items-center space-x-1.5 rounded-lg border border-emerald-600 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-60 dark:bg-emerald-950/40 dark:text-emerald-300"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            <span>{isBulkImporting ? 'Importing...' : 'CSV Bulk Import'}</span>
+          </MotionButton>
+          <MotionButton
+            onClick={() => setIsModalOpen(true)}
+            className="flex items-center space-x-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 shadow-sm"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Add Employee</span>
+          </MotionButton>
+        </div>
       </div>
 
       <MotionCard className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-x-auto">
+        {bulkStatusMsg && (
+          <div className="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+            {bulkStatusMsg}
+          </div>
+        )}
         {errorMsg && (
           <div className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
             {errorMsg}
