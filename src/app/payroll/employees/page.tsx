@@ -21,6 +21,7 @@ export default function EmployeeDirectoryPage() {
       payMode: 'Bank Transfer (DBBL)',
       phone: '+880 1711 111111',
       status: 'Active',
+      photoUrl: '',
     },
     {
       id: '2',
@@ -36,6 +37,7 @@ export default function EmployeeDirectoryPage() {
       payMode: 'bKash / Mobile',
       phone: '+880 1722 222222',
       status: 'Active',
+      photoUrl: '',
     },
     {
       id: '3',
@@ -51,6 +53,7 @@ export default function EmployeeDirectoryPage() {
       payMode: 'Bank Transfer (DBBL)',
       phone: '+880 1733 333333',
       status: 'Active',
+      photoUrl: '',
     },
   ]);
 
@@ -143,6 +146,7 @@ export default function EmployeeDirectoryPage() {
     payMode: e.payMode || 'Bank Transfer (DBBL)',
     phone: e.phone || '+880 1700 000000',
     status: e.status || 'Active',
+    photoUrl: e.photoUrl || '',
   });
 
   useEffect(() => {
@@ -176,6 +180,7 @@ export default function EmployeeDirectoryPage() {
       payMode: 'Bank Transfer (DBBL)',
       phone: '+880 1700 000000',
       status: 'Active',
+      photoUrl: '',
     };
     setErrorMsg('');
     setEmployees((prev) => [newEmp, ...prev]);
@@ -272,7 +277,23 @@ export default function EmployeeDirectoryPage() {
               <MotionTableRow key={e.id} index={idx} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
                 <td className="py-2.5 px-3 font-mono text-slate-400">{idx + 1}</td>
                 <td className="py-2.5 px-3 font-mono font-bold text-blue-600 dark:text-blue-400">{e.empCode}</td>
-                <td className="py-2.5 px-3 font-semibold text-slate-900 dark:text-white">{e.empName}</td>
+                <td className="py-2.5 px-3 font-semibold text-slate-900 dark:text-white">
+                  <div className="flex items-center gap-2.5">
+                    {e.photoUrl ? (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={e.photoUrl}
+                        alt={e.empName}
+                        className="h-7 w-7 shrink-0 rounded-full object-cover ring-1 ring-slate-200 dark:ring-slate-700"
+                      />
+                    ) : (
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-100 text-[10px] font-bold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                        {e.empName.slice(0, 2).toUpperCase()}
+                      </span>
+                    )}
+                    <span>{e.empName}</span>
+                  </div>
+                </td>
                 <td className="py-2.5 px-3">
                   <div>{e.designation}</div>
                   <div className="text-[10px] text-slate-400">
